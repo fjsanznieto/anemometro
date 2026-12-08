@@ -394,7 +394,7 @@ function renderUvRain() {
   const uv = r && r.uv !== null && r.uv !== undefined ? r.uv : c && c.uv_index !== undefined ? c.uv_index : null;
   // El índice UV en palabras (escala de la OMS): 0-2 bajo, 3-5 moderado, 6-7 alto, 8-10 muy alto, 11+ extremo.
   const lvl = uv === null ? null : uv < 2.5 ? 0 : uv < 5.5 ? 1 : uv < 7.5 ? 2 : uv < 10.5 ? 3 : 4;
-  $('uv').textContent = lvl === null ? '--' : t('uvWords')[lvl];
+  $('uv').textContent = lvl === null ? '--' : `${t('uvWords')[lvl]} (UV ${fmt0(uv)})`;
   $('uv').style.color = uv === null ? '' : uvColor(uv);
   $('uv-wrap').title = lvl === null ? t('uvTitle') : `${t('uvTitle')} ${fmt0(uv)}: ${t('uvAdvice')[lvl]}`;
   const day = r ? r.rain_day_mm : null;
