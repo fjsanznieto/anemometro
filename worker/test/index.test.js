@@ -82,3 +82,12 @@ test('avisa una sola vez de estación caída y batería baja, y de la vuelta', (
   assert.equal(r.msgs.length, 2); assert.deepEqual(r.next, { offline: 0, batt: 0 });
   assert.equal(alertDecisions({ ts: now - 40 * 60000, source: 'SIMULADOR_GITHUB', batt_low: '' }, {}, now).msgs.length, 0);
 });
+
+test('estadísticas: la clave solo vale en la cabecera X-Stats-Key', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const env = { STATS_KEY: 'clave-secreta' };
+  const r1 = await worker.fetch(new Request('https://x/api/stats?key=clave-secreta'), env, {});
+  assert.equal(r1.status, 401);
+  const r2 = await worker.fetch(new Request('https://x/api/stats', { headers: { 'X-Stats-Key': 'otra-clave-mal' } }), env, {});
+  assert.equal(r2.status, 401);
+});

@@ -6,7 +6,7 @@
 //          GET /api/history       → medias por minuto entre ?from= y ?to= (ms UTC, máx. 7 días)
 //          GET /api/records       → temperatura mínima y máxima de siempre (medias por minuto)
 //          POST /api/hit          ← estadísticas anónimas de uso (la web, con sendBeacon)
-//          GET /api/stats?key=    → resumen de uso de los últimos ?days= días (máx. 400), privado (secreto STATS_KEY)
+//          GET /api/stats (cabecera X-Stats-Key) → resumen de uso de los últimos ?days= días (máx. 400), privado (secreto STATS_KEY)
 //          GET (resto)            → la web (ficheros estáticos), si el Worker la sirve
 //
 // Guarda: lecturas brutas 48 h (tabla readings) y medias por minuto para siempre (tabla minutes).
@@ -75,9 +75,10 @@ export default {
         if (pathname === '/api/records') return json(await cached('records', 600000, () => getRecords(env)), cors, 600);
         if (pathname === '/api/stats') {
           // Privadas: solo con la clave (secreto STATS_KEY). Sin clave configurada, cerradas.
-          if (!env.STATS_KEY || searchParams.get('key') !== env.STATS_KEY) return json({ error: 'Clave incorrecta' }, cors, 0, 401);
+          // La clave llega en la cabecera X-Stats-Key (no en la dirección, para que no quede en registros)
+          if (!env.STATS_KEY || !sameText(request.headers.get('X-Stats-Key') || '', env.STATS_KEY)) return json({ error: 'Clave incorrecta' }, cors, 0, 401);
           const days = Math.max(1, Math.min(400, parseInt(searchParams.get('days') || '30', 10) || 30));
-          return json(await cached(`stats:${days}`, 600000, () => getStats(env, days)), cors, 600);
+          return json(await cached(`stats:${days}`, 600000, () => getStats(env, days)), cors, 0); // sin caché pública
         }
         if (env.ASSETS && !pathname.startsWith('/api/')) return env.ASSETS.fetch(request); // la web
         if (pathname === '/') return json({ ok: true, endpoints: ['/api/now', '/api/24h', '/api/history', '/api/records', '/api/stats'] }, cors);
@@ -342,6 +343,14 @@ export function groupMinutes(rows, step) {
 // Utilidades
 // ---------------------------------------------------------------------------
 
+// Compara sin delatar por el tiempo cuántos caracteres coinciden
+function sameText(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 function corsHeaders(request, env) {
   const origin = request.headers.get('Origin');
   const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -349,7 +358,7 @@ function corsHeaders(request, env) {
   if (origin && allowed.includes(origin)) {
     h['Access-Control-Allow-Origin'] = origin;
     h['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
-    h['Access-Control-Allow-Headers'] = 'Content-Type';
+    h['Access-Control-Allow-Headers'] = 'Content-Type, X-Stats-Key';
   }
   return h;
 }

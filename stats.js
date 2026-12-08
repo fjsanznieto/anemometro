@@ -36,7 +36,7 @@ async function load() {
   const key = localStorage.getItem('statsKey') || '';
   let d;
   try {
-    const r = await fetch(`${API}/api/stats?days=${days}&key=${encodeURIComponent(key)}`, { cache: 'no-store' });
+    const r = await fetch(`${API}/api/stats?days=${days}`, { cache: 'no-store', headers: { 'X-Stats-Key': key } });
     if (r.status === 401) { showLogin(!!key); return; }
     d = await r.json();
   } catch { return; }
