@@ -39,7 +39,7 @@ a { color: var(--wind); }
 .wind { grid-area: wind; display: grid; place-items: center; padding: 18px; }
 /* Esquinas de resumen */
 .corner { position: absolute; font-size: clamp(1.15rem, 5vw, 1.4rem); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; line-height: 1; }
-.corner.tl { top: 12px; left: 14px; } .corner.tr { top: 12px; right: 14px; }
+.corner.tl { top: 54px; left: 14px; } .corner.tr { top: 54px; right: 14px; }
 .corner.bl { bottom: 12px; left: 14px; } .corner.br { bottom: 12px; right: 14px; }
 .corner .cu { display: inline; font-size: .65em; font-weight: 600; text-transform: none; }
 .corner .sea { width: 1.35em; height: .9em; vertical-align: -.05em; margin-right: 2px; fill: none; stroke: #38bdf8; stroke-width: 2.2; stroke-linecap: round; }
@@ -163,9 +163,10 @@ dialog h2 { margin: 0 0 12px; font-size: 1rem; }
 .tmark[hidden] { display: none; }
 
 /* Valoración para kite (esquina del anemómetro) */
-.kite { display: flex; flex-direction: row; align-items: center; gap: 6px; flex-basis: 100%; }
+.kite { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; z-index: 1; }
+.wind { padding-top: 52px !important; }
 .kite > span { font-size: 1.9rem; line-height: 1; }
-.kite > .acts { display: flex; gap: 6px; font-size: 1.15rem; }
+.kite > .acts { display: flex; gap: 6px; font-size: 1.05rem; white-space: nowrap; }
 .acts .act { background: #0d1626; border: 1px solid var(--line); border-radius: 99px; padding: 3px 8px; letter-spacing: 1px; }
 #kite-emoji { display: none; }
 .kite small { margin-top: 3px; font-size: .62rem; text-transform: none; letter-spacing: 0; color: var(--text); opacity: .85; }
