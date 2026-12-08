@@ -161,9 +161,10 @@ async function ingest(request, env, ip) {
   await env.DB.batch([
     env.DB.prepare(
       `INSERT OR REPLACE INTO readings
-         (ts, wind_kt, gust_kt, max_gust_kt, dir, temp_c, humidity, pressure_hpa, uv, solar_wm2, rain_rate_mm, rain_day_mm)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(r.ts, r.wind_kt, r.gust_kt, r.max_gust_kt, r.dir, r.temp_c, r.humidity, r.pressure_hpa, r.uv, r.solar_wm2, r.rain_rate_mm, r.rain_day_mm),
+         (ts, wind_kt, gust_kt, max_gust_kt, dir, temp_c, humidity, pressure_hpa, uv, solar_wm2, rain_rate_mm, rain_day_mm, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(r.ts, r.wind_kt, r.gust_kt, r.max_gust_kt, r.dir, r.temp_c, r.humidity, r.pressure_hpa, r.uv, r.solar_wm2, r.rain_rate_mm, r.rain_day_mm,
+      String(form.stationtype || '').slice(0, 40) || null),
     minuteUpsert(env.DB, r),
   ]);
   memo.delete('now');
@@ -248,6 +249,8 @@ async function getNow(env) {
     age_s: Math.round(age / 1000),
     // reliable = false si hay que desconfiar del viento (sensor atascado)
     quality: { reliable: !issues.some((i) => i.endsWith('congelado') || i.endsWith('congelada')), issues },
+    // test = true si el dato viene de un simulador (los simuladores se identifican en stationtype)
+    test: /SIMUL/i.test(row.source || ''),
     reading: row,
   };
 }

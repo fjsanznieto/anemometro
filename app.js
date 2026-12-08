@@ -98,7 +98,7 @@ function renderWind() {
   const reliable = !(st && st.quality && st.quality.reliable === false);
   if (st && st.reading && st.online && reliable) {
     ({ wind_kt: wind, gust_kt: gust, max_gust_kt: maxg, dir } = st.reading);
-    setStatus('live', `En vivo · ${hhmm(new Date(st.reading.ts))}`);
+    setStatus('live', `${st.test ? 'PRUEBA' : 'En vivo'} · ${hhmm(new Date(st.reading.ts))}`);
   } else if (state.meteo && state.meteo.current) {
     const c = state.meteo.current;
     wind = c.wind_speed_10m; gust = c.wind_gusts_10m; dir = c.wind_direction_10m; maxg = null; model = true;
@@ -124,6 +124,7 @@ function renderWind() {
     const b = beaufort(wind);
     $('beaufort').textContent = `${b} Beaufort · ${BEAUFORT_TXT[b]}${model ? ' · modelo' : ''}`;
   }
+  $('test-banner').hidden = !(st && st.online && st.test);
   renderDirRange();
   if (st && st.reading && st.online) renderTemp();
   const warn = st && st.quality && st.quality.issues && st.quality.issues.includes('racha_menor_que_media');
@@ -279,11 +280,15 @@ function timeChartOptions(extra = {}) {
 function renderChart() {
   if (!window.Chart || !state.points.length) return;
   const ds = windDatasets(state.points);
+  const now = Date.now();
   if (state.chart) {
     state.chart.data.datasets.forEach((d, i) => { d.data = ds[i].data; });
+    Object.assign(state.chart.options.scales.x, { min: now - 86400000, max: now });
     state.chart.update('none');
   } else {
-    state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: timeChartOptions({ y: { title: { display: true, text: 'nudos', color: '#8a9ab5' } } }) });
+    const opts = timeChartOptions({ y: { title: { display: true, text: 'nudos', color: '#8a9ab5' } } });
+    Object.assign(opts.scales.x, { min: now - 86400000, max: now });
+    state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: opts });
   }
 }
 
