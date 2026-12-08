@@ -958,7 +958,8 @@ async function share() {
 // Selector de idioma: cambia los textos al momento y recuerda la elección.
 function setupLang() {
   const sel = $('lang');
-  sel.innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}" title="${v}">${k.toUpperCase()}</option>`).join('');
+  const FLAGS = { es: '🇪🇸', en: '🇬🇧', fr: '🇫🇷', de: '🇩🇪', pt: '🇵🇹' };
+  sel.innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}" title="${v}" aria-label="${v}">${FLAGS[k] || k.toUpperCase()}</option>`).join('');
   sel.value = LANG;
   applyStaticTexts();
   sel.addEventListener('change', () => {
