@@ -37,6 +37,11 @@ a { color: var(--wind); }
 
 /* Brújula */
 .wind { grid-area: wind; display: grid; place-items: center; padding: 18px; }
+/* Esquinas de resumen */
+.corner { position: absolute; font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; line-height: 1; }
+.corner.tl { top: 12px; left: 14px; } .corner.tr { top: 12px; right: 14px; }
+.corner.bl { bottom: 12px; left: 14px; } .corner.br { bottom: 12px; right: 14px; }
+.corner .up { color: #4ade80; } .corner .down { color: #f87171; } .corner .flat { color: var(--muted); }
 #compass { width: min(100%, 360px); aspect-ratio: 1; }
 #map-tiles { opacity: .75; }
 #compass .map-veil { fill: rgba(11, 18, 32, .35); pointer-events: none; }
