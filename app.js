@@ -777,10 +777,33 @@ function hourTicks(scale) {
   for (let t = Math.ceil(scale.min / H) * H; t <= scale.max; t += H) if (localHour(t) % step === 0) out.push({ value: t });
   scale.ticks = out;
 }
-function hourDayTick(v, i, ticks) {
-  const d = new Date(v);
-  return i === 0 || dayKey(new Date(ticks[i - 1].value)) !== dayKey(d) ? [hhmm(d), dayShort(d)] : hhmm(d);
-}
+function hourDayTick(v) { return hhmm(new Date(v)); }
+// Franjas por día (de 00:00 a 23:59), alternando el fondo, con una raya en cada medianoche y el nombre del día
+const dayBandsPlugin = {
+  id: 'dayBands',
+  beforeDatasetsDraw(chart) {
+    const { ctx, chartArea: a, scales: { x } } = chart;
+    if (!x || !isFinite(x.min) || !isFinite(x.max)) return;
+    let start = localToDate(`${dayKey(new Date(x.min))}T00:00`).getTime(), k = 0;
+    ctx.save();
+    while (start < x.max && k < 20) {
+      const end = localToDate(`${dayKey(new Date(start + 36 * 3600000))}T00:00`).getTime();
+      const l = Math.max(a.left, x.getPixelForValue(start)), r = Math.min(a.right, x.getPixelForValue(end));
+      if (r > l) {
+        if (k % 2) { ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(l, a.top, r - l, a.bottom - a.top); }
+        const mx = x.getPixelForValue(start);
+        if (mx > a.left + 1 && mx < a.right) { ctx.strokeStyle = 'rgba(138,154,181,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(mx, a.top); ctx.lineTo(mx, a.bottom); ctx.stroke(); }
+        if (r - l > 44) {
+          ctx.fillStyle = 'rgba(138,154,181,.85)'; ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          const lbl = dayShort(new Date(start + 12 * 3600000));
+          ctx.fillText(lbl.charAt(0).toUpperCase() + lbl.slice(1), (l + r) / 2, a.bottom - 4);
+        }
+      }
+      start = end; k++;
+    }
+    ctx.restore();
+  },
+};
 const AXIS = { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8a9ab5', font: { size: 10 } } };
 
 // Corta la línea donde faltan datos (más de 15 min sin puntos) en vez de unirla con una recta.
@@ -949,7 +972,7 @@ function renderChart() {
     Object.assign(opts.scales.x, { min: now - 86400000, max: now });
     opts.plugins.dirStrip = { hours: hourlyDirections(state.points) };
     opts.layout = { padding: { top: 36 } };
-    state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: opts, plugins: [dirStripPlugin] });
+    state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: opts, plugins: [dayBandsPlugin, dirStripPlugin] });
   }
 }
 
@@ -1034,7 +1057,7 @@ function openDetail(kind) {
       label: `${t('nowWord')} · ${fmt1(tideNow.y)} m ${up ? t('rising') : t('falling')}` };
     opts.layout = { padding: { top: 22 } };
   }
-  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts, plugins: [dirStripPlugin, nowMarkPlugin, legendGapPlugin] });
+  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts, plugins: [dayBandsPlugin, dirStripPlugin, nowMarkPlugin, legendGapPlugin] });
   $('detail').showModal();
 }
 
@@ -1101,19 +1124,10 @@ function buildTicks() {
 
 // Radar: zoom 7 (el máximo que da RainViewer gratis) ampliado para ver la costa de Huelva (~250 km);
 // el satélite de fondo va a zoom 9 para que se vea nítido.
-const RADAR_Z = 7, RADAR_BASE_Z = 9, RADAR_VIEW = 256, RADAR_FRAMES = 6;
-let radarTimer = null, radarLoaded = 0;
+const RADAR_Z = 7, RADAR_BASE_Z = 9, RADAR_VIEW = 256;
+let radarTimer = null;
 // Dos pestañas sobre el mismo mapa: radar de la última hora (RainViewer) y lluvia prevista por AEMET (HARMONIE-AROME).
-let radarMode = 'anim', harmLoaded = 0;
-function radarTab(which) {
-  radarMode = which;
-  document.querySelectorAll('#radar-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === which));
-  $('radar-frames').style.display = which === 'anim' ? '' : 'none';
-  $('harm-frames').style.display = which === 'aemet' ? '' : 'none';
-  $('radar-src').textContent = which === 'aemet' ? t('harmSrc') : t('radarSrc');
-  $('radar-ext-wrap').hidden = which === 'aemet';
-  openRadar();
-}
+let radarMode = 'aemet', harmLoaded = 0; // solo la previsión de AEMET (RainViewer no permite uso comercial)
 // Fotogramas de AEMET: imágenes de toda la Península en Web Mercator, colocadas sobre nuestro cuadro.
 async function loadHarmonie() {
   if (Date.now() - harmLoaded < 20 * 60000 && $('harm-frames').childElementCount) return true;
@@ -1198,7 +1212,6 @@ async function openRadar() {
     return out;
   };
   const img = (href, x, y, w, op) => `<image href="${href}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(w + 0.3).toFixed(2)}" height="${(w + 0.3).toFixed(2)}"${op ? ` opacity="${op}"` : ''}/>`;
-  const tiles = grid(RADAR_Z);
   if (!$('radar-base').childElementCount && await imageExists(LOCAL_MAPS.radar))
   { $('radar-base').innerHTML = `<image href="${LOCAL_MAPS.radar}" x="0" y="0" width="${RADAR_VIEW}" height="${RADAR_VIEW}" preserveAspectRatio="none"/>`;
     $('radar-base').removeAttribute('filter'); // dibujo propio, ya viene oscuro
@@ -1210,16 +1223,6 @@ async function openRadar() {
     animate($('harm-frames'), 0);
     return;
   }
-  // La lista de imágenes cambia cada 10 min: no la volvemos a pedir antes
-  if (Date.now() - radarLoaded > 5 * 60000) {
-    try {
-      const m = await getJSON('https://api.rainviewer.com/public/weather-maps.json', 8000);
-      const past = (m.radar && m.radar.past || []).slice(-RADAR_FRAMES);
-      $('radar-frames').innerHTML = past.map((f) => `<g data-t="${f.time * 1000}" visibility="hidden">${tiles.map(([tx, ty, x, y, w]) => img(`${m.host}${f.path}/256/${RADAR_Z}/${tx}/${ty}/2/1_1.png`, x, y, w, .85)).join('')}</g>`).join('');
-      radarLoaded = Date.now();
-    } catch { $('radar-time').textContent = t('noData'); return; }
-  }
-  animate($('radar-frames'), $('radar-frames').childElementCount - 1);
 }
 
 function tickClock() {
