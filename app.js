@@ -1125,7 +1125,25 @@ async function share() {
 }
 
 // Selector de idioma: cambia los textos al momento y recuerda la elección.
+// Windows no dibuja banderas con emoji (salen letras): en ese caso cargamos una fuente con solo las banderas
+// (Twemoji Country Flags, CC-BY 4.0, fichero local fonts/). Detección: si 🇪🇸 sale en blanco y negro, no hay banderas.
+function flagsPolyfill() {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 1;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.textBaseline = 'top'; g.font = '100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.scale(.01, .01);
+    const px = (txt, col) => { g.clearRect(0, 0, 100, 100); g.fillStyle = col; g.fillText(txt, 0, 0); return g.getImageData(0, 0, 1, 1).data.join(','); };
+    const color = (txt) => { const a = px(txt, '#fff'), b = px(txt, '#000'); return a === b && !b.startsWith('0,0,0,'); };
+    if (color('😊') && !color('🇪🇸')) {
+      const st = document.createElement('style');
+      st.textContent = '@font-face{font-family:"Twemoji Country Flags";unicode-range:U+1F1E6-1F1FF;src:url("fonts/TwemojiCountryFlags.woff2") format("woff2");font-display:swap}';
+      document.head.appendChild(st);
+    }
+  } catch { /* sin canvas: se quedan las letras */ }
+}
+
 function setupLang() {
+  flagsPolyfill();
   const sel = $('lang');
   const FLAGS = { es: '🇪🇸', en: '🇬🇧', fr: '🇫🇷', de: '🇩🇪', pt: '🇵🇹' };
   sel.innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}" title="${v}" aria-label="${v}">${FLAGS[k] || k.toUpperCase()}</option>`).join('');
