@@ -788,7 +788,8 @@ function openDetail(kind) {
 // ---------------------------------------------------------------------------
 // Arranque
 // ---------------------------------------------------------------------------
-// Fondo de la brújula: mapa de la costa (teselas de OpenStreetMap), oscurecido y recortado en círculo.
+// Fondo de la brújula: foto de satélite (Esri World Imagery), oscurecida y recortada en círculo.
+// (El mapa estándar de OpenStreetMap dibujaba una línea de límite sobre la costa.)
 // MAP_KM = kilómetros que hay del centro al borde del anillo.
 const MAP_KM = 10, MAP_ZOOM = 13;
 function buildMap() {
@@ -806,7 +807,7 @@ function buildMap() {
       const x = (tx - fx) * T, y = (ty - fy) * T;
       if (x > 100 || y > 100 || x + T < -100 || y + T < -100) continue;
       const im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
-      im.setAttribute('href', `https://tile.openstreetmap.org/${MAP_ZOOM}/${tx}/${ty}.png`);
+      im.setAttribute('href', `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${MAP_ZOOM}/${ty}/${tx}`);
       im.setAttribute('x', x.toFixed(2)); im.setAttribute('y', y.toFixed(2));
       im.setAttribute('width', (T + 0.3).toFixed(2)); im.setAttribute('height', (T + 0.3).toFixed(2));
       im.setAttribute('preserveAspectRatio', 'none');
