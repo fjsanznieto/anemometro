@@ -390,7 +390,7 @@ function renderWind() {
   $('kite').setAttribute('aria-label', $('kite').title);
   // Pistas para cada actividad: icono + cara
   const nt = nightTip();
-  $('acts').innerHTML = nt ? `<span class="act night" data-txt="${nt.e}" title="${t('nightAll')}">${nt.e} ${t(nt.k)}</span>` : k.all ? Object.keys(ACT_ICON).map((a) =>
+  $('acts').innerHTML = nt ? `<span class="act night" data-txt="${nt.e} ${t(nt.k)}" title="${t('nightAll')}">${nt.e} ${t(nt.k)}</span>` : k.all ? Object.keys(ACT_ICON).map((a) =>
     `<span class="act" data-txt="${ACT_TXT[a]}${k.all[a].e}" title="${t('act_' + a)}: ${k.all[a].t}">${ACT_ICON[a]}${k.all[a].e}</span>`).join('') : '';
   $('test-banner').hidden = !(st && st.online && st.test);
   // Aviso cuando no hay datos de la estación y se muestra el modelo de previsión.
@@ -680,7 +680,8 @@ function renderCorners() {
       const d = Math.round(a - b);
       const h1 = '<sup class="in1h">-1h</sup>';
       const arr = d >= 2 ? '<b class="tarr up">↑</b>' : d <= -2 ? '<b class="tarr down">↓</b>' : '<b class="tarr same">→</b>';
-      trend = `${d >= 2 ? '📈' : d <= -2 ? '📉' : '➖'}${h1} ${arr}`; // icono + flecha (sube, se mantiene, baja)
+      const num = d === 0 ? '' : ` <span class="tnum ${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span> <small class="cu">kn</small>`;
+      trend = `${d >= 2 ? '📈' : d <= -2 ? '📉' : '➖'}${h1} ${arr}${num}`; // icono + flecha + nudos que sube o baja
     }
   }
   set('c-trend', trend);
@@ -1258,61 +1259,114 @@ function tickClock() {
 }
 
 // Imagen para compartir: una tarjeta con lo que se ve en pantalla (ya traducido).
-function makeShareImage() {
+const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+async function makeShareImage() {
   const W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const txt = (id) => ($(id) ? $(id).textContent.trim() : '');
-  const font = (px, w = 600) => `${w} ${px}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
-  const center = (s, y, px, color, w) => { g.font = font(px, w); g.fillStyle = color; g.textAlign = 'center'; g.fillText(s, W / 2, y); };
+  const txt = (id) => ($(id) ? $(id).textContent.replace(/\s+/g, ' ').trim() : '');
+  const font = (px, w = 600) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", Roboto, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+  const center = (str, x, y, px, color, w) => { g.font = font(px, w); g.fillStyle = color; g.textAlign = 'center'; g.fillText(str, x, y); };
+  const pill = (x, y, w, h, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); };
+  const box = (x, y, w, h, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, 28); g.fill(); };
   // Fondo
   const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#0b1220'); bg.addColorStop(1, '#111c31');
+  bg.addColorStop(0, '#0b1220'); bg.addColorStop(1, '#131f38');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // Cabecera
-  g.textAlign = 'left'; g.font = font(64, 800); g.fillStyle = '#e2e8f0'; g.fillText('Punta Umbría', 70, 120);
-  g.font = font(36, 500); g.fillStyle = '#8a9ab5'; g.fillText(txt('clock'), 70, 175);
-  g.textAlign = 'right'; g.font = font(54); g.fillText([...document.querySelectorAll('#acts .act')].map((e) => e.dataset.txt).join('  '), W - 70, 150);
-  // Brújula
-  const cx = W / 2, cy = 515, R = 265;
-  g.lineWidth = 22; g.strokeStyle = '#1e2a44'; g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.stroke();
-  g.font = font(44, 700); g.fillStyle = '#8a9ab5'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  // Cabecera: nombre, fecha y estado
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.font = font(66, 800); g.fillStyle = '#f1f5f9'; g.fillText('Punta Umbría', 64, 112);
+  g.font = font(34, 500); g.fillStyle = '#8a9ab5'; g.fillText(txt('clock'), 64, 162);
+  const st = txt('status'), live = $('status').classList.contains('ok') || /\d\d:\d\d/.test(st);
+  g.font = font(32, 700); const sw = g.measureText(st).width + 76;
+  pill(W - 64 - sw, 70, sw, 60, '#1e2a44');
+  g.fillStyle = live ? '#22c55e' : '#a78bfa'; g.beginPath(); g.arc(W - 64 - sw + 34, 100, 10, 0, 2 * Math.PI); g.fill();
+  g.fillStyle = '#e2e8f0'; g.textAlign = 'left'; g.fillText(st, W - 64 - sw + 56, 112);
+  if (!$('test-banner').hidden) center(t('testBanner'), W / 2, 214, 36, '#facc15', 800);
+  // Brújula con la foto de la costa
+  const cx = W / 2, cy = 530, R = 282;
+  const map = await loadImg(LOCAL_MAPS.costa);
+  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.clip();
+  if (map) { g.drawImage(map, cx - R, cy - R, 2 * R, 2 * R); g.fillStyle = 'rgba(8,14,28,.62)'; g.fillRect(cx - R, cy - R, 2 * R, 2 * R); }
+  else { g.fillStyle = '#0f1a2e'; g.fillRect(cx - R, cy - R, 2 * R, 2 * R); }
+  g.restore();
+  g.lineWidth = 26; g.strokeStyle = '#1e2a44'; g.beginPath(); g.arc(cx, cy, R + 13, 0, 2 * Math.PI); g.stroke();
+  g.strokeStyle = '#475569'; g.lineWidth = 5;
+  for (let a = 0; a < 360; a += 30) { const r = (a * Math.PI) / 180, l = a % 90 ? 14 : 26; g.beginPath(); g.moveTo(cx + (R - 4) * Math.sin(r), cy - (R - 4) * Math.cos(r)); g.lineTo(cx + (R - 4 - l) * Math.sin(r), cy - (R - 4 - l) * Math.cos(r)); g.stroke(); }
+  g.font = font(44, 800); g.fillStyle = '#94a3b8'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const sec = t('sectors');
   [[0, sec[0]], [90, sec[4]], [180, sec[8]], [270, sec[12]]].forEach(([a, l]) => {
-    const r = R + 48, rad = (a * Math.PI) / 180;
+    const r = R + 58, rad = (a * Math.PI) / 180;
     g.fillText(l, cx + r * Math.sin(rad), cy - r * Math.cos(rad));
   });
   const color = $('wind').style.color || '#38bdf8';
   const dir = parseFloat(txt('dirdeg'));
   if (!Number.isNaN(dir)) { // flecha desde el lado de donde viene el viento, apuntando al centro (como en la web)
     g.save(); g.translate(cx, cy); g.rotate((dir * Math.PI) / 180);
-    g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 24;
-    g.beginPath(); g.moveTo(0, -R + 95); g.lineTo(34, -R + 40); g.lineTo(12, -R + 40); g.lineTo(12, -R - 12); g.lineTo(-12, -R - 12); g.lineTo(-12, -R + 40); g.lineTo(-34, -R + 40); g.closePath(); g.fill();
+    g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 30;
+    g.beginPath(); g.moveTo(0, -R + 120); g.lineTo(46, -R + 50); g.lineTo(18, -R + 50); g.lineTo(18, -R - 8); g.lineTo(-18, -R - 8); g.lineTo(-18, -R + 50); g.lineTo(-46, -R + 50); g.closePath(); g.fill();
     g.restore();
   }
   g.textBaseline = 'alphabetic';
-  center(txt('wind'), cy + 50, 200, color, 800);
-  center(t('knots').toUpperCase(), cy + 128, 38, '#8a9ab5', 600);
-  center(`${t('gust')} ${txt('gust')} · ${t('max')} ${txt('maxgust')}`, 910, 46, '#e2e8f0', 600);
-  center(`${txt('dirtxt')} ${txt('dirdeg')} · ${txt('shore')}`, 968, 42, '#cbd5e1', 600);
-  // Fila de datos
-  const items = [[t('air'), txt('air')], [t('water'), txt('water')], [t('tide'), `${txt('tide-now')} ${txt('tide-trend').split(' ')[0]}`], [t('sunset'), txt('sunset')]];
-  items.forEach(([label, val], i) => {
-    const x = 70 + i * ((W - 140) / 4) + (W - 140) / 8;
-    g.textAlign = 'center'; g.font = font(54, 700); g.fillStyle = '#e2e8f0'; g.fillText(val, x, 1110);
-    g.font = font(28, 600); g.fillStyle = '#8a9ab5'; g.fillText(label.toUpperCase(), x, 1150);
+  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 18;
+  center(txt('wind'), cx, cy + 62, 220, color, 800);
+  g.shadowBlur = 0;
+  center(t('knots').toUpperCase() + ' (kn)', cx, cy + 122, 34, '#cbd5e1', 700);
+  g.font = font(44, 700); g.textAlign = 'center';
+  const gl = `${t('gust')} `, gv = txt('gust'), ml = ` · ${t('max')} `, mv = txt('maxgust');
+  const parts = [[gl, '#cbd5e1'], [gv, '#fb923c'], [ml, '#cbd5e1'], [mv, '#f1f5f9']];
+  let x = cx - parts.reduce((s2, [p]) => s2 + g.measureText(p).width, 0) / 2; g.textAlign = 'left';
+  parts.forEach(([p, col]) => { g.fillStyle = col; g.fillText(p, x, cy + 186); x += g.measureText(p).width; });
+  // Dirección y tipo de viento
+  const shore = txt('shore');
+  center(`${txt('dirtxt')} ${txt('dirdeg')}${shore ? ' · ' + shore : ''}`, cx, 958, 44, '#e2e8f0', 700);
+  // Tendencia y previsión
+  const trend = $('c-trend') && $('c-trend').querySelector('.tarr') ? txt('c-trend').replace(/^\S+\s*-1h\s*/, '').trim() : '';
+  const fcm = txt('c-fc').match(/(\d+)\s*kn/);
+  const extra = [trend && `-1 h: ${trend}`, fcm && `🔮 +1 h: ${fcm[1]} kn`].filter(Boolean).join('    ');
+  if (extra) center(extra, cx, 1012, 36, '#94a3b8', 600);
+  // Actividades
+  const acts = [...document.querySelectorAll('#acts .act')].map((e) => e.dataset.txt);
+  if (acts.length) {
+    g.font = font(46, 600);
+    const ws = acts.map((a) => g.measureText(a).width + 44), tot = ws.reduce((p, q) => p + q, 0) + 18 * (acts.length - 1);
+    let ax = cx - tot / 2;
+    acts.forEach((a, i) => { pill(ax, 1040, ws[i], 70, '#1e2a44'); g.fillStyle = '#f1f5f9'; g.textAlign = 'center'; g.fillText(a, ax + ws[i] / 2, 1092); ax += ws[i] + 18; });
+  }
+  // Datos
+  const items = [[t('air'), txt('air'), '#fb923c'], [t('water'), txt('water'), '#38bdf8'], [t('waves'), txt('wave-h'), '#e2e8f0'], [t('tide'), `${txt('tide-now')} ${(txt('tide-trend').match(/[↑↓]/) || [''])[0]}`, '#e2e8f0']];
+  const bw = (W - 128 - 3 * 20) / 4;
+  items.forEach(([label, val, col], i) => {
+    const bx = 64 + i * (bw + 20);
+    box(bx, 1132, bw, 116, '#162238');
+    center(val || '--', bx + bw / 2, 1196, 46, col, 800);
+    center(label.toUpperCase(), bx + bw / 2, 1232, 24, '#8a9ab5', 700);
   });
-  // Pie
-  g.fillStyle = '#1e2a44'; g.fillRect(0, H - 140, W, 140);
-  g.textAlign = 'left'; g.font = font(34, 600); g.fillStyle = '#cbd5e1'; g.fillText(txt('status'), 70, H - 80);
-  g.font = font(30, 500); g.fillStyle = '#38bdf8'; g.fillText(`${location.host}${location.pathname}`, 70, H - 35);
-  if (!$('test-banner').hidden) { g.textAlign = 'center'; g.font = font(40, 800); g.fillStyle = '#facc15'; g.fillText(t('test'), W / 2, 260); }
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), 'image/png'));
+  // Pie con la dirección de la web
+  g.fillStyle = '#0ea5e9'; g.fillRect(0, H - 76, W, 76);
+  center(`${location.host}${location.pathname.replace(/index\.html$/, '')}`, W / 2, H - 26, 34, '#ffffff', 700);
+  return new Promise((res, rej) => c.toBlob((bl) => (bl ? res(bl) : rej(new Error('toBlob'))), 'image/png'));
+}
+
+function shareText(url) {
+  const txt = (id) => ($(id) ? $(id).textContent.replace(/\s+/g, ' ').trim() : '');
+  const L = [`🌬️ *Punta Umbría* · ${txt('clock')}`];
+  L.push(`💨 ${t('shareWind', { w: txt('wind'), g: txt('gust'), d: `${txt('dirtxt')} ${txt('dirdeg')}` })}`);
+  const fcm = txt('c-fc').match(/(\d+)\s*kn/);
+  if (fcm) L.push(`🔮 ${t('shareFc', { f: fcm[1] })}`);
+  const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+  const temp = [txt('air') && `${cap(t('air'))} ${txt('air')}`, txt('water') && txt('water') !== '--' && `${t('water')} ${txt('water')}`].filter(Boolean).join(' · ');
+  if (temp) L.push(`🌡️ ${temp}`);
+  if (txt('wave-h') && txt('wave-h') !== '--') L.push(`🌊 ${t('waves')} ${txt('wave-h')}`);
+  const acts = [...document.querySelectorAll('#acts .act')].map((e) => e.dataset.txt).join('  ');
+  if (acts) L.push(acts);
+  L.push(`👉 ${url}`);
+  return L.join('\n');
 }
 
 async function share() {
-  const url = `${location.origin}${location.pathname}`;
-  const txt = `${t('shareNow', { w: $('wind').textContent, g: $('gust').textContent, d: $('dirtxt').textContent })} ${url}`;
+  const url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}`;
+  const txt = shareText(url);
   try {
     const blob = await makeShareImage();
     const file = new File([blob], 'viento-punta-umbria.png', { type: 'image/png' });

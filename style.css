@@ -43,7 +43,7 @@ a { color: var(--wind); }
 .corner.bl { bottom: 12px; left: 10px; } .corner.br { bottom: 12px; right: 10px; }
 .corner .cu { display: inline; font-size: .65em; font-weight: 600; text-transform: none; }
 .corner .sea { width: 1.35em; height: .9em; vertical-align: -.05em; margin-right: 2px; fill: none; stroke: #38bdf8; stroke-width: 2.2; stroke-linecap: round; }
-.corner .tarr { font-weight: 800; } .tarr.up { color: #22c55e; } .tarr.down { color: #f87171; } .tarr.same { color: var(--muted); }
+.corner .tarr { font-weight: 800; } .tarr.up { color: #22c55e; } .tarr.down { color: #f87171; } .tarr.same { color: var(--muted); } .tnum.up { color: #22c55e; } .tnum.down { color: #f87171; }
 #l-fc-wrap { white-space: nowrap; }
 .corner .in1h { font-size: .45em; font-weight: 600; color: var(--muted); vertical-align: super; margin-left: 1px; }
 .corner .sunicon { width: 1.3em; height: 1.15em; vertical-align: -.2em; }
@@ -175,6 +175,8 @@ dialog h2 { margin: 0 0 12px; font-size: 1rem; }
 .kite small { margin-top: 3px; font-size: .62rem; text-transform: none; letter-spacing: 0; color: var(--text); opacity: .85; }
 
 /* Idioma */
+.wa-btn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #25d366; display: grid; place-items: center; cursor: pointer; padding: 0; flex: none; }
+.wa-btn:active { transform: scale(.94); }
 .topright { display: flex; align-items: center; gap: 8px; margin-left: auto; align-self: flex-start; }
 .lang option { font-family: "Twemoji Country Flags", system-ui, sans-serif; }
 .lang { font: inherit; font-family: "Twemoji Country Flags", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 1.05rem; line-height: 1; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 4px 8px; cursor: pointer; }

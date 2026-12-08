@@ -91,7 +91,9 @@ export default {
           catch (e) { console.error('Previsión AEMET:', e && e.message); return json({ error: String(e && e.message || e) }, cors, 0, 502); }
         }
         if (pathname === '/api/aemet/harmonie') {
-          return json(await cached('aemet:harm', 1200000, () => harmonieIndex()), cors, 600);
+          const hi = await cached('aemet:harm', 1200000, () => harmonieIndex());
+          if (!hi.frames.length) memo.delete('aemet:harm'); // sin imágenes: no se guarda, se reintenta en la siguiente
+          return json(hi, cors, hi.frames.length ? 600 : 0);
         }
         if (pathname.startsWith('/api/aemet/harmonie/img/')) {
           const name = pathname.slice('/api/aemet/harmonie/img/'.length);
@@ -532,20 +534,24 @@ export function geoTiffBounds(buf) {
   return [minX, maxY - h * sy, minX + w * sx, maxY];
 }
 
-async function harmExists(name) {
-  const r = await fetch(HARM + name, { headers: HARM_HEAD, cf: { cacheTtl: 600, cacheEverything: true } });
-  const ok = r.ok && (r.headers.get('Content-Type') || '').startsWith('image');
-  if (r.body) r.body.cancel();
-  return ok;
+async function harmExists(name, log) {
+  try {
+    const r = await fetch(HARM + name, { headers: HARM_HEAD, cf: { cacheTtl: 600, cacheEverything: true } });
+    const type = r.headers.get('Content-Type') || '';
+    const ok = r.ok && type.startsWith('image');
+    if (r.body) r.body.cancel();
+    if (log) log.push(`${name.slice(0, 16)}: ${r.status} ${type.split(';')[0]}`);
+    return ok;
+  } catch (e) { if (log) log.push(`${name.slice(0, 16)}: ${e && e.message}`); return false; }
 }
 
 let harmBounds = null;
 async function harmonieIndex() {
-  const H = 3600000, now = Date.now(), last = Math.floor(now / (6 * H)) * 6 * H;
+  const H = 3600000, now = Date.now(), last = Math.floor(now / (6 * H)) * 6 * H, log = [];
   for (let k = 0; k < 4; k++) {
     const runMs = last - k * 6 * H, run = new Date(runMs).toISOString().slice(0, 13).replace(/\D/g, '');
     const first = Math.max(1, Math.ceil((now - runMs) / H));
-    if (first > 47 || !(await harmExists(harmName(run, first)))) continue;
+    if (first > 47 || !(await harmExists(harmName(run, first), log))) continue;
     if (!harmBounds) {
       const r = await fetch(HARM + harmName(run, first).replace('_color.png', ''), { headers: { ...HARM_HEAD, Range: 'bytes=0-65535' } });
       const reader = r.body.getReader(); const parts = []; let got = 0;
@@ -558,7 +564,7 @@ async function harmonieIndex() {
     for (let L = first; L < Math.min(first + 12, 49); L++) frames.push({ t: runMs + L * H, name: harmName(run, L) });
     return { run, bounds: harmBounds, frames, source: 'AEMET HARMONIE-AROME' };
   }
-  return { run: null, frames: [] };
+  return { run: null, frames: [], log }; // log: qué contestó AEMET (para ver por qué no hay imágenes)
 }
 
 function corsHeaders(request, env) {
