@@ -372,7 +372,8 @@ function renderWind() {
   $('kite').title = k.act ? `${t('act_' + k.act)}: ${k.t}` + (model && k.t ? ` (${t('modelLower')})` : '') : '';
   $('kite').setAttribute('aria-label', $('kite').title);
   // Pistas para cada actividad: icono + cara
-  $('acts').innerHTML = k.all ? Object.keys(ACT_ICON).map((a) =>
+  const nt = nightTip();
+  $('acts').innerHTML = nt ? `<span class="act night" data-txt="${nt.e}" title="${t('nightAll')}">${nt.e} ${t(nt.k)}</span>` : k.all ? Object.keys(ACT_ICON).map((a) =>
     `<span class="act" data-txt="${ACT_TXT[a]}${k.all[a].e}" title="${t('act_' + a)}: ${k.all[a].t}">${ACT_ICON[a]}${k.all[a].e}</span>`).join('') : '';
   $('test-banner').hidden = !(st && st.online && st.test);
   // Aviso cuando no hay datos de la estación y se muestra el modelo de previsión.
@@ -1098,11 +1099,22 @@ function radarTab(which) {
   document.querySelectorAll('#radar-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === which));
 }
 
+// De noche (desde el fin del crepúsculo hasta el amanecer) no hay actividad posible:
+// antes de medianoche, a tomar algo; después, a dormir.
+function nightTip() {
+  if (!state.light || state.light.day) return null;
+  const h = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: CONFIG.TZ }));
+  return h >= 12 ? { e: '🍻', k: 'nightDrink' } : { e: '😴', k: 'nightSleep' };
+}
 const ACT_GUIDE = { kite: 'gKite', surf: 'gSurf', sup: 'gSup', beach: 'gBeach' };
 function openActs() {
   const all = state.acts && state.acts.all;
-  $('acts-list').innerHTML = all ? Object.keys(ACT_ICON).map((a) => `<div class="actrow"><span class="big">${ACT_ICON[a]}${all[a].e}</span>
-    <div><b>${t('act_' + a)}</b><span>${all[a].t}</span><small>${t(ACT_GUIDE[a])}</small></div></div>`).join('') : `<p>${t('noData')}</p>`;
+  const nt = nightTip();
+  const head = nt ? `<div class="actrow nightrow"><span class="big">${nt.e}</span><div><b>${t(nt.k)}</b><span>${t('nightAll')}</span>` +
+    `<small>${t('nightRise', { t: hhmm(new Date(Date.now() + state.light.ms)) })}</small></div></div><p class="note">${t('nightIf')}</p>` : '';
+  $('acts-list').innerHTML = head + (all ? Object.keys(ACT_ICON).map((a) => `<div class="actrow"><span class="big">${ACT_ICON[a]}${all[a].e}</span>
+    <div><b>${t('act_' + a)}</b><span>${all[a].t}</span><small>${t(ACT_GUIDE[a])}</small></div></div>`).join('') : `<p>${t('noData')}</p>`);
+  $('acts-list').classList.toggle('isnight', !!nt);
   $('acts-dlg').showModal();
 }
 
