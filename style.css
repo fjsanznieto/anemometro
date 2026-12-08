@@ -38,6 +38,8 @@ a { color: var(--wind); }
 /* Brújula */
 .wind { grid-area: wind; display: grid; place-items: center; padding: 18px; }
 #compass { width: min(100%, 360px); aspect-ratio: 1; }
+#map-tiles { opacity: .75; }
+#compass .map-veil { fill: rgba(11, 18, 32, .35); pointer-events: none; }
 #compass .ring { fill: none; stroke: var(--line); stroke-width: 6; }
 #compass .tick { stroke: #3a4a68; stroke-width: 2; }
 #compass .tick.major { stroke: #5b6f94; stroke-width: 3; }
@@ -176,3 +178,9 @@ footer .small { font-size: .75rem; }
 #login-err { color: #f87171; }
 .stats[hidden] { display: none; }
 .uv { font-weight: 800; }
+
+/* Presión explicada */
+#press.p-good { color: #22c55e; }
+#press.p-ok { color: var(--text, #e5edf8); }
+#press.p-warn { color: #facc15; }
+#press.p-bad { color: #f97316; }
