@@ -630,14 +630,14 @@ function renderCorners() {
     }
   }
   set('c-trend', trend);
-  // Previsión dentro de 3 horas
+  // Previsión dentro de 1 hora
   let fc = null;
   if (state.meteo && state.meteo.hourly) {
-    const s = hourlySeries(state.meteo, 'wind_speed_10m'), x = now + 3 * 3600000;
+    const s = hourlySeries(state.meteo, 'wind_speed_10m'), x = now + 3600000;
     for (let i = 0; i < s.length - 1; i++) {
       if (x >= s[i].x && x <= s[i + 1].x) {
         const v = s[i].y + ((s[i + 1].y - s[i].y) * (x - s[i].x)) / (s[i + 1].x - s[i].x);
-        fc = `🔮 <span style="color:${windColor(v)}">${Math.round(v)}</span> <small class="cu">kn</small>`; break;
+        fc = `🔮 <small class="cu">+1 h</small> <span style="color:${windColor(v)}">${Math.round(v)}</span> <small class="cu">kn</small>`; break;
       }
     }
   }
