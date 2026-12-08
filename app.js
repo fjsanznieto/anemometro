@@ -642,14 +642,14 @@ function twilightMs(date) {
 }
 
 // Cuatro esquinas de la brújula: tendencia, previsión a 3 h, marea y luz
-// Etiqueta onshore/offshore: en la fila de abajo, centrada en el hueco que dejan la marea y la luz.
+// Etiqueta onshore/offshore: en la fila de abajo, centrada bajo la S. Si choca con la marea o la luz, se encoge.
 function placeShore() {
-  const box = document.querySelector('.shore-pos'), card = box && box.parentElement;
-  if (!box || !card) return;
-  const cr = card.getBoundingClientRect();
-  const l = $('c-tide').hidden ? 0 : $('c-tide').getBoundingClientRect().right - cr.left;
-  const r = $('c-light').hidden ? cr.width : $('c-light').getBoundingClientRect().left - cr.left;
-  box.style.left = `${(l + r) / 2}px`;
+  const box = document.querySelector('.shore-pos');
+  if (!box) return;
+  box.classList.remove('tight');
+  const b = box.getBoundingClientRect();
+  const hit = (id) => { if ($(id).hidden) return false; const r = $(id).getBoundingClientRect(); return r.right > b.left - 4 && r.left < b.right + 4; };
+  if (hit('c-tide') || hit('c-light')) box.classList.add('tight');
 }
 
 function renderCorners() {
@@ -1103,8 +1103,26 @@ function radarTab(which) {
 // antes de medianoche, a tomar algo; después, a dormir.
 function nightTip() {
   if (!state.light || state.light.day) return null;
-  const h = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: CONFIG.TZ }));
-  return h >= 12 ? { e: '🍻', k: 'nightDrink' } : { e: '😴', k: 'nightSleep' };
+  const now = new Date();
+  const h = Number(now.toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: CONFIG.TZ }));
+  if (h < 12) return { e: '😴', k: 'nightSleep' }; // pasada la medianoche
+  // Por la tarde-noche: a tomar algo si es viernes, sábado, festivo o víspera de festivo
+  const ymd = (d) => d.toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ });
+  const today = ymd(now), tomorrow = ymd(new Date(now.getTime() + 86400000));
+  const wd = new Date(`${today}T12:00:00Z`).getUTCDay(); // 5 = viernes, 6 = sábado
+  return wd === 5 || wd === 6 || isHoliday(today) || isHoliday(tomorrow) ? { e: '🍻', k: 'nightDrink' } : { e: '😴', k: 'nightSleep' };
+}
+// Festivos nacionales y de Andalucía (fijos + Jueves y Viernes Santo). "YYYY-MM-DD".
+function isHoliday(day) {
+  const y = Number(day.slice(0, 4)), md = day.slice(5);
+  if (['01-01', '01-06', '02-28', '05-01', '08-15', '10-12', '11-01', '12-06', '12-08', '12-25'].includes(md)) return true;
+  // Domingo de Pascua (algoritmo de Butcher)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), hh = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - hh - k) % 7, m = Math.floor((a + 11 * hh + 22 * l) / 451);
+  const easter = Date.UTC(y, Math.floor((hh + l - 7 * m + 114) / 31) - 1, ((hh + l - 7 * m + 114) % 31) + 1);
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+  return day === iso(easter - 3 * 86400000) || day === iso(easter - 2 * 86400000);
 }
 const ACT_GUIDE = { kite: 'gKite', surf: 'gSurf', sup: 'gSup', beach: 'gBeach' };
 function openActs() {
