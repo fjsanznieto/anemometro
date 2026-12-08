@@ -213,3 +213,11 @@ footer .small { font-size: .75rem; }
 
 .model-banner { background: rgba(167, 139, 250, .14); color: #c4b5fd; border-color: rgba(167, 139, 250, .5); }
 .tidebox .vals p:first-child { margin-top: -3px; } .tidebox .vals p:last-child { margin-bottom: -2px; }
+
+/* Horas bajo la barra del día */
+.dayscale { position: relative; height: 16px; margin: 4px 0 2px; font-size: .68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dayscale span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.dayscale span:first-child { transform: none; }
+.dayscale span:last-child { transform: translateX(-100%); }
+#ds-rise, #ds-set { color: #fbbf24; font-weight: 700; }
+#ds-rise::before, #ds-set::before { content: ''; position: absolute; left: 50%; top: -4px; height: 4px; border-left: 1px solid #fbbf2499; }
