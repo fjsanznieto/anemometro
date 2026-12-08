@@ -349,7 +349,7 @@ function renderWind() {
   $('kite').setAttribute('aria-label', $('kite').title);
   // Pistas para cada actividad: icono + cara
   $('acts').innerHTML = k.all ? Object.keys(ACT_ICON).map((a) =>
-    `<span class="act${a === k.act ? ' best' : ''}" title="${t('act_' + a)}: ${k.all[a].t}">${ACT_ICON[a]}${k.all[a].e}</span>`).join('') : '';
+    `<span class="act" title="${t('act_' + a)}: ${k.all[a].t}">${ACT_ICON[a]}${k.all[a].e}</span>`).join('') : '';
   $('test-banner').hidden = !(st && st.online && st.test);
   // Aviso cuando no hay datos de la estación y se muestra el modelo de previsión.
   $('model-banner').hidden = !model;
@@ -1064,7 +1064,7 @@ function makeShareImage() {
   // Cabecera
   g.textAlign = 'left'; g.font = font(64, 800); g.fillStyle = '#e2e8f0'; g.fillText('Punta Umbría', 70, 120);
   g.font = font(36, 500); g.fillStyle = '#8a9ab5'; g.fillText(txt('clock'), 70, 175);
-  g.textAlign = 'right'; g.font = font(110); g.fillText(txt('kite-emoji'), W - 70, 160);
+  g.textAlign = 'right'; g.font = font(54); g.fillText([...document.querySelectorAll('#acts .act')].map((e) => e.textContent).join('  '), W - 70, 150);
   // Brújula
   const cx = W / 2, cy = 515, R = 265;
   g.lineWidth = 22; g.strokeStyle = '#1e2a44'; g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.stroke();
