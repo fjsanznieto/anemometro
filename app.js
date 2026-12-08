@@ -392,8 +392,11 @@ function renderUvRain() {
   const r = state.now && state.now.online ? state.now.reading : null;
   const c = state.meteo && state.meteo.current;
   const uv = r && r.uv !== null && r.uv !== undefined ? r.uv : c && c.uv_index !== undefined ? c.uv_index : null;
-  $('uv').textContent = uv === null ? '--' : fmt0(uv);
+  // El índice UV en palabras (escala de la OMS): 0-2 bajo, 3-5 moderado, 6-7 alto, 8-10 muy alto, 11+ extremo.
+  const lvl = uv === null ? null : uv < 2.5 ? 0 : uv < 5.5 ? 1 : uv < 7.5 ? 2 : uv < 10.5 ? 3 : 4;
+  $('uv').textContent = lvl === null ? '--' : t('uvWords')[lvl];
   $('uv').style.color = uv === null ? '' : uvColor(uv);
+  $('uv-wrap').title = lvl === null ? t('uvTitle') : `${t('uvTitle')} ${fmt0(uv)}: ${t('uvAdvice')[lvl]}`;
   const day = r ? r.rain_day_mm : null;
   $('rain-st').hidden = day === null || day === undefined;
   if (!$('rain-st').hidden) {
