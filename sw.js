@@ -1,5 +1,5 @@
 // Guarda la web para que abra rápido y sin conexión. Los datos (servidor y Open-Meteo) siempre van a la red.
-const CACHE = 'viento-v1';
+const CACHE = 'viento-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -11,9 +11,9 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  // Red primero; si no hay conexión, la copia guardada.
+  // Red primero (preguntando siempre al servidor si hay versión nueva); si no hay conexión, la copia guardada.
   e.respondWith(
-    fetch(e.request).then((r) => {
+    fetch(e.request.url, { cache: 'no-cache' }).then((r) => {
       const copy = r.clone();
       caches.open(CACHE).then((c) => c.put(e.request, copy));
       return r;
