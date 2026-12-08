@@ -317,10 +317,6 @@ function renderWind() {
   // Sin texto visible: la frase queda como ayuda al pasar el dedo o el ratón.
   $('kite').title = `${t('act_' + activity)}: ${k.t}` + (model && k.t ? ` (${t('modelLower')})` : '');
   $('kite').setAttribute('aria-label', $('kite').title);
-  if (wind !== undefined && wind !== null) {
-    const b = beaufort(wind);
-    $('beaufort').textContent = `${b} Beaufort · ${t('beaufort')[b]}${model ? ` · ${t('modelLower')}` : ''}`;
-  }
   $('test-banner').hidden = !(st && st.online && st.test);
   renderDirRange();
   if (st && st.reading && st.online) renderTemp();
@@ -918,7 +914,6 @@ function makeShareImage() {
   center(t('knots').toUpperCase(), cy + 110, 38, '#8a9ab5', 600);
   center(`${t('gust')} ${txt('gust')} · ${t('max')} ${txt('maxgust')}`, 910, 46, '#e2e8f0', 600);
   center(`${txt('dirtxt')} ${txt('dirdeg')} · ${txt('shore')}`, 968, 42, '#cbd5e1', 600);
-  center(txt('beaufort'), 1022, 36, '#8a9ab5', 500);
   // Fila de datos
   const items = [[t('air'), txt('air')], [t('water'), txt('water')], [t('tide'), `${txt('tide-now')} ${txt('tide-trend').split(' ')[0]}`], [t('sunset'), txt('sunset')]];
   items.forEach(([label, val], i) => {
