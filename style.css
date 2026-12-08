@@ -43,6 +43,8 @@ a { color: var(--wind); }
 .corner.bl { bottom: 12px; left: 10px; } .corner.br { bottom: 12px; right: 10px; }
 .corner .cu { display: inline; font-size: .65em; font-weight: 600; text-transform: none; }
 .corner .sea { width: 1.35em; height: .9em; vertical-align: -.05em; margin-right: 2px; fill: none; stroke: #38bdf8; stroke-width: 2.2; stroke-linecap: round; }
+.corner .tarr { font-weight: 800; } .tarr.up { color: #22c55e; } .tarr.down { color: #f87171; } .tarr.same { color: var(--muted); }
+#l-fc-wrap { white-space: nowrap; }
 .corner .in1h { font-size: .45em; font-weight: 600; color: var(--muted); vertical-align: super; margin-left: 1px; }
 .corner .sunicon { width: 1.3em; height: 1.15em; vertical-align: -.2em; }
 .corner .up { color: #4ade80; } .corner .down { color: #f87171; } .corner .flat { color: var(--muted); }
@@ -122,6 +124,7 @@ a { color: var(--wind); }
 .legend { display: flex; gap: 6px; align-items: center; text-transform: none; letter-spacing: 0; }
 .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-left: 6px; }
 .l-wind { background: var(--wind); } .l-gust { background: var(--gust); }
+.legend i.l-fc { background: repeating-linear-gradient(90deg, #22c55e 0 5px, transparent 5px 8px); }
 
 /* Olas */
 .waves { grid-area: waves; }

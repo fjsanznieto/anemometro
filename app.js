@@ -679,7 +679,8 @@ function renderCorners() {
     if (now - L < 15 * 60000 && a !== null && b !== null) {
       const d = Math.round(a - b);
       const h1 = '<sup class="in1h">-1h</sup>';
-      trend = `${d >= 2 ? '📈' : d <= -2 ? '📉' : '➖'}${h1}`; // solo el icono (el número va en la ayuda)
+      const arr = d >= 2 ? '<b class="tarr up">↑</b>' : d <= -2 ? '<b class="tarr down">↓</b>' : '<b class="tarr same">→</b>';
+      trend = `${d >= 2 ? '📈' : d <= -2 ? '📉' : '➖'}${h1} ${arr}`; // icono + flecha (sube, se mantiene, baja)
     }
   }
   set('c-trend', trend);
@@ -962,19 +963,35 @@ function renderChart() {
   if (!window.Chart || !state.points.length) return;
   const ds = windDatasets(state.points);
   const now = Date.now();
+  // Previsión (AEMET) en verde discontinuo, desde ahora hasta 12 h por delante
+  const fc = fcSeries('wind_speed_10m').filter((p) => p.x >= now - 3600000 && p.x <= now + 12 * 3600000);
+  ds.push({ id: 'fc', label: t('chWindFc'), data: fc, borderColor: '#22c55e', borderDash: [6, 4], borderWidth: 1.6, pointRadius: 0, tension: .3 });
+  const max = fc.length ? now + 12 * 3600000 : now;
+  $('l-fc-wrap').hidden = !fc.length;
   if (state.chart) {
     state.chart.data.datasets.forEach((d, i) => { d.data = ds[i].data; });
     state.chart.options.plugins.dirStrip.hours = hourlyDirections(state.points);
-    Object.assign(state.chart.options.scales.x, { min: now - 86400000, max: now });
+    state.chart.options.plugins.nowLine.x = now;
+    Object.assign(state.chart.options.scales.x, { min: now - 86400000, max });
     state.chart.update('none');
   } else {
     const opts = timeChartOptions({ y: { title: { display: true, text: t('yKnots'), color: '#8a9ab5' } } });
-    Object.assign(opts.scales.x, { min: now - 86400000, max: now });
+    Object.assign(opts.scales.x, { min: now - 86400000, max });
     opts.plugins.dirStrip = { hours: hourlyDirections(state.points) };
+    opts.plugins.nowLine = { x: now, label: t('nowWord') };
     opts.layout = { padding: { top: 36 } };
-    state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: opts, plugins: [dayBandsPlugin, dirStripPlugin] });
+    state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: opts, plugins: [dayBandsPlugin, dirStripPlugin, nowLinePlugin] });
   }
 }
+
+// Línea vertical fina en «ahora» (separa lo medido de la previsión)
+const nowLinePlugin = { id: 'nowLine', afterDatasetsDraw(c, _a, o) {
+  if (!o || !o.x) return;
+  const { ctx, chartArea: a, scales: { x } } = c; const px = x.getPixelForValue(o.x);
+  if (px < a.left || px > a.right - 2) return;
+  ctx.save(); ctx.strokeStyle = 'rgba(226,232,240,.55)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke();
+  ctx.setLineDash([]); ctx.fillStyle = '#cbd5e1'; ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(o.label, px, a.top - 4); ctx.restore();
+} };
 
 // Previsión de viento y lluvia: AEMET (por nuestro servidor).
 const AEMET_KEYS = { wind_speed_10m: 'wind_kt', precipitation_probability: 'rain_prob' };
@@ -1007,7 +1024,7 @@ async function loadCopernicus() {
 async function loadAemet() {
   try { state.aemet = await getJSON(`${CONFIG.API}/api/aemet/forecast`, 10000); }
   catch (e) { console.warn('Sin previsión AEMET', e); }
-  buildMeteo(); renderWind(); renderTemp(); renderDay();
+  buildMeteo(); renderWind(); renderTemp(); renderDay(); renderChart();
 }
 
 function hourlySeries(src, key) {
