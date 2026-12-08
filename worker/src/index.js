@@ -91,7 +91,9 @@ export default {
           catch (e) { console.error('Previsión AEMET:', e && e.message); return json({ error: String(e && e.message || e) }, cors, 0, 502); }
         }
         if (pathname === '/api/aemet/harmonie') {
-          const hi = await cached('aemet:harm', 1200000, () => harmonieIndex());
+          let hi;
+          try { hi = await cached('aemet:harm', 1200000, () => harmonieIndex()); }
+          catch (e) { return json({ error: String(e && e.message || e), frames: [] }, cors, 0, 502); }
           if (!hi.frames.length) memo.delete('aemet:harm'); // sin imágenes: no se guarda, se reintenta en la siguiente
           return json(hi, cors, hi.frames.length ? 600 : 0);
         }
@@ -554,11 +556,14 @@ async function harmonieIndex() {
     if (first > 47 || !(await harmExists(harmName(run, first), log))) continue;
     if (!harmBounds) {
       const r = await fetch(HARM + harmName(run, first).replace('_color.png', ''), { headers: { ...HARM_HEAD, Range: 'bytes=0-65535' } });
+      log.push(`tif: ${r.status} ${r.headers.get('Content-Type') || ''}`);
+      if (!r.ok || !r.body) { if (r.body) r.body.cancel(); continue; }
       const reader = r.body.getReader(); const parts = []; let got = 0;
       while (got < 65536) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; }
       reader.cancel();
       const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
-      harmBounds = geoTiffBounds(all.buffer);
+      try { harmBounds = geoTiffBounds(all.buffer); } catch (e) { log.push(`tif: ${e && e.message}`); }
+      if (!harmBounds) continue;
     }
     const frames = [];
     for (let L = first; L < Math.min(first + 12, 49); L++) frames.push({ t: runMs + L * H, name: harmName(run, L) });
