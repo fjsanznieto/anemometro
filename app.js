@@ -24,6 +24,26 @@ const BEAUFORT_TXT = ['Calma', 'Ventolina', 'Flojito', 'Flojo', 'Bonancible', 'F
 const beaufort = (kt) => { let b = 0; while (b < BEAUFORT.length && kt >= BEAUFORT[b]) b++; return b; };
 const windColor = (kt) => (kt < 8 ? '#94a3b8' : kt < 12 ? '#60a5fa' : kt < 19 ? '#22c55e' : kt < 25 ? '#eab308' : kt < 32 ? '#f97316' : '#ef4444');
 
+// Valoración para kite en Punta Umbría. La playa mira al sur-suroeste:
+// viento del norte (de tierra, "offshore") te aleja de la orilla y es peligroso.
+const KITE = {
+  OFFSHORE_FROM: 290, OFFSHORE_TO: 70,   // sector de viento de tierra (grados, pasando por el norte)
+  MIN: 8, GOOD_MIN: 13, GOOD_MAX: 24, STRONG_MAX: 31, // nudos
+  GUSTY: 12,                              // racha - media que hace el viento muy irregular
+};
+function kiteRating(wind, gust, dir) {
+  if (wind === null || wind === undefined) return { e: '·', t: '' };
+  const offshore = dir !== null && dir !== undefined && (dir >= KITE.OFFSHORE_FROM || dir <= KITE.OFFSHORE_TO);
+  const g = gust ?? wind;
+  if (wind > KITE.STRONG_MAX || g > KITE.STRONG_MAX + 7) return { e: '⛔', t: 'Peligroso: demasiado viento' };
+  if (offshore && wind >= KITE.MIN) return { e: '⚠️', t: 'Viento de tierra: peligroso' };
+  if (wind < KITE.MIN) return { e: '😴', t: 'Poco viento' };
+  if (g - wind > KITE.GUSTY) return { e: '😟', t: 'Muy racheado' };
+  if (wind < KITE.GOOD_MIN) return { e: '🙂', t: 'Justo: cometa grande o foil' };
+  if (wind <= KITE.GOOD_MAX) return { e: '😀', t: '¡Buenas condiciones!' };
+  return { e: '😬', t: 'Fuerte: solo expertos' };
+}
+
 const state = { now: null, points: [], meteo: null, marine: null, chart: null, detailChart: null };
 
 // ---------------------------------------------------------------------------
@@ -121,6 +141,9 @@ function renderWind() {
     $('dirtxt').textContent = cardinal(dir);
     $('dirdeg').textContent = `${Math.round(dir)}°`;
   }
+  const k = kiteRating(wind, gust, dir);
+  $('kite-emoji').textContent = k.e;
+  $('kite-text').textContent = k.t + (model && k.t ? ' (modelo)' : '');
   if (wind !== undefined && wind !== null) {
     const b = beaufort(wind);
     $('beaufort').textContent = `${b} Beaufort · ${BEAUFORT_TXT[b]}${model ? ' · modelo' : ''}`;

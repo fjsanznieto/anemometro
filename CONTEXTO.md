@@ -72,6 +72,11 @@ Problemas detectados que conviene saber:
 - `/api/now` devuelve `quality`: avisa de anemómetro o veleta atascados (mismo valor en 30 min con viento) y de racha menor que la media. Con sensor atascado la web pasa al modelo y pone "estación en revisión".
 - Datos de otras estaciones (Flecha Extreme, Meteosurfing): solo con permiso de sus dueños y mostrados con su nombre y enlace; nunca copiados ni alterados.
 
+### Valoración para kite (emoticono en el anemómetro)
+Reglas en `app.js` (objeto `KITE`, fácil de ajustar): < 8 kt 😴 · 8–12 🙂 justo · 13–24 😀 buenas · 25–31 😬 solo expertos ·
+> 31 kt o racha > 38 ⛔ · racha − media > 12 😟 muy racheado · viento de tierra (290°–70°, pasando por el norte) ⚠️ peligroso.
+Sector de viento de tierra supuesto por la orientación de la playa (mira al SSO): **pendiente de que Javi lo confirme**.
+
 ## 5. Diseño (boceto del 7 feb 2026)
 
 ![Boceto](docs/boceto.jpg)
