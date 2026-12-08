@@ -286,26 +286,43 @@ function todayPoints() {
   return state.points.filter((p) => new Date(p.t).toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ }) === today);
 }
 
-// Mapa de calor sobre el anillo: 16 sectores con la última hora.
-// Opacidad = cuánto tiempo ha soplado de ese sector; color = fuerza media en ese sector.
+// Mapa de calor sobre el anillo: 72 porciones de 5° con la última hora, suavizadas.
+// Grosor e intensidad = cuánto tiempo ha soplado de ahí; color = fuerza media en esa dirección.
+const HEAT_N = 72, HEAT_STEP = 360 / HEAT_N, HEAT_KERNEL = [0.25, 0.6, 1, 0.6, 0.25];
 function renderDirRange() {
   const g = $('dir-heat');
-  const pts = state.points.filter((p) => p.t > Date.now() - 3600000);
+  const pts = state.points.filter((p) => p.t > Date.now() - 3600000 && p.dir !== null && p.dir !== undefined);
   g.querySelectorAll('path').forEach((el) => el.remove());
   if (!pts.length) return;
-  const n = new Array(16).fill(0), sum = new Array(16).fill(0);
-  for (const p of pts) { const i = Math.round(p.dir / 22.5) % 16; n[i]++; sum[i] += p.wind_kt; }
+  const n = new Array(HEAT_N).fill(0), sum = new Array(HEAT_N).fill(0), raw = new Array(HEAT_N).fill(0);
+  const half = (HEAT_KERNEL.length - 1) / 2;
+  for (const p of pts) {
+    const i = Math.round(p.dir / HEAT_STEP) % HEAT_N;
+    raw[i]++;
+    HEAT_KERNEL.forEach((w, k) => {
+      const j = (i + k - half + HEAT_N) % HEAT_N;
+      n[j] += w; sum[j] += w * (p.wind_kt || 0);
+    });
+  }
   const max = Math.max(...n);
-  const xy = (a) => [96 * Math.sin((a * Math.PI) / 180), -96 * Math.cos((a * Math.PI) / 180)];
-  for (let i = 0; i < 16; i++) {
-    if (!n[i]) continue;
-    const a0 = i * 22.5 - 11, a1 = i * 22.5 + 11;
-    const [x0, y0] = xy(a0), [x1, y1] = xy(a1);
+  const pol = (a, r) => [r * Math.sin((a * Math.PI) / 180), -r * Math.cos((a * Math.PI) / 180)];
+  const f1 = (v) => v.toFixed(1);
+  for (let i = 0; i < HEAT_N; i++) {
+    const f = n[i] / max;
+    if (f < 0.04) continue;
+    const a0 = i * HEAT_STEP - HEAT_STEP / 2, a1 = a0 + HEAT_STEP;
+    const ro = 101, ri = 101 - (5 + 13 * f);
+    const [x0, y0] = pol(a0, ro), [x1, y1] = pol(a1, ro), [x2, y2] = pol(a1, ri), [x3, y3] = pol(a0, ri);
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    el.setAttribute('d', `M${x0},${y0} A96,96 0 0 1 ${x1},${y1}`);
+    el.setAttribute('d', `M${f1(x0)},${f1(y0)} A${ro},${ro} 0 0 1 ${f1(x1)},${f1(y1)} L${f1(x2)},${f1(y2)} A${ri},${ri} 0 0 0 ${f1(x3)},${f1(y3)} Z`);
     el.setAttribute('class', 'heat');
-    el.style.stroke = windColor(sum[i] / n[i]);
-    el.style.strokeOpacity = (0.2 + 0.8 * (n[i] / max)).toFixed(2);
+    el.style.fill = windColor(sum[i] / n[i]);
+    el.style.fillOpacity = (0.15 + 0.85 * f).toFixed(2);
+    if (raw[i]) {
+      const tt = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      tt.textContent = `${Math.round(i * HEAT_STEP)}° · ${Math.round((100 * raw[i]) / pts.length)} % · ${Math.round(sum[i] / n[i])} kt`;
+      el.appendChild(tt);
+    }
     g.appendChild(el);
   }
 }
