@@ -952,7 +952,7 @@ function makeShareImage() {
   }
   g.textBaseline = 'alphabetic';
   center(txt('wind'), cy + 50, 200, color, 800);
-  center(t('knots').toUpperCase(), cy + 110, 38, '#8a9ab5', 600);
+  center(t('knots').toUpperCase(), cy + 128, 38, '#8a9ab5', 600);
   center(`${t('gust')} ${txt('gust')} · ${t('max')} ${txt('maxgust')}`, 910, 46, '#e2e8f0', 600);
   center(`${txt('dirtxt')} ${txt('dirdeg')} · ${txt('shore')}`, 968, 42, '#cbd5e1', 600);
   // Fila de datos
