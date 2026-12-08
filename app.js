@@ -790,7 +790,7 @@ function openDetail(kind) {
 // ---------------------------------------------------------------------------
 // Fondo de la brújula: mapa de la costa (teselas de OpenStreetMap), oscurecido y recortado en círculo.
 // MAP_KM = kilómetros que hay del centro al borde del anillo.
-const MAP_KM = 3, MAP_ZOOM = 14;
+const MAP_KM = 10, MAP_ZOOM = 13;
 function buildMap() {
   const g = $('map-tiles');
   if (!g) return;
