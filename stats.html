@@ -23,7 +23,12 @@
       <option value="365">1 año</option>
     </select>
   </header>
-  <main class="grid stats">
+  <form id="login" class="card login" hidden>
+    <label>Clave de las estadísticas <input id="key" type="password" autocomplete="current-password"></label>
+    <button class="btn" type="submit">Entrar</button>
+    <p id="login-err" class="small" hidden>Clave incorrecta</p>
+  </form>
+  <main id="panel" class="grid stats" hidden>
     <section class="card kpis">
       <div><b id="k-visits">--</b><small>visitas</small></div>
       <div><b id="k-perday">--</b><small>visitas al día</small></div>

@@ -33,8 +33,14 @@ function chart(id, labels, data, color) {
 
 async function load() {
   const days = $('days').value;
+  const key = localStorage.getItem('statsKey') || '';
   let d;
-  try { d = await (await fetch(`${API}/api/stats?days=${days}`, { cache: 'no-store' })).json(); } catch { return; }
+  try {
+    const r = await fetch(`${API}/api/stats?days=${days}&key=${encodeURIComponent(key)}`, { cache: 'no-store' });
+    if (r.status === 401) { showLogin(!!key); return; }
+    d = await r.json();
+  } catch { return; }
+  $('login').hidden = true; $('panel').hidden = false;
   $('k-visits').textContent = nf.format(d.visits);
   $('k-perday').textContent = nf.format(Math.round((d.visits / d.days) * 10) / 10);
   $('k-time').textContent = dur(d.avg_seconds);
@@ -50,4 +56,15 @@ async function load() {
   bars('l-ads', d.ads, (r) => r.k, (r) => r.views, (r) => ` vistas · ${nf.format(r.clicks)} clics (${r.views ? Math.round((r.clicks / r.views) * 1000) / 10 : 0}%)`);
 }
 
-document.addEventListener('DOMContentLoaded', () => { $('days').addEventListener('change', load); load(); });
+// Privadas: pide la clave (secreto STATS_KEY del servidor) y la recuerda en este aparato.
+function showLogin(wrong) {
+  $('panel').hidden = true; $('login').hidden = false; $('login-err').hidden = !wrong;
+  if (wrong) localStorage.removeItem('statsKey');
+  $('key').focus();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('days').addEventListener('change', load);
+  $('login').addEventListener('submit', (e) => { e.preventDefault(); localStorage.setItem('statsKey', $('key').value.trim()); load(); });
+  load();
+});

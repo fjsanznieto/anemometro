@@ -6,7 +6,7 @@
 //          GET /api/history       → medias por minuto entre ?from= y ?to= (ms UTC, máx. 7 días)
 //          GET /api/records       → temperatura mínima y máxima de siempre (medias por minuto)
 //          POST /api/hit          ← estadísticas anónimas de uso (la web, con sendBeacon)
-//          GET /api/stats         → resumen de uso de los últimos ?days= días (máx. 400)
+//          GET /api/stats?key=    → resumen de uso de los últimos ?days= días (máx. 400), privado (secreto STATS_KEY)
 //          GET (resto)            → la web (ficheros estáticos), si el Worker la sirve
 //
 // Guarda: lecturas brutas 48 h (tabla readings) y medias por minuto para siempre (tabla minutes).
@@ -14,6 +14,8 @@
 // Seguridad opcional: secreto INGEST_TOKEN (la estación debe enviar a /in/<INGEST_TOKEN>),
 // secreto STATION_IPS (IPs separadas por comas desde las que se aceptan datos),
 // límites por IP READ_LIMITER e INGEST_LIMITER (wrangler.toml).
+// Avisos privados por Telegram (opcional): secretos TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID.
+// Cada 15 min mira si la estación ha dejado de enviar o si algún sensor tiene la batería baja.
 
 const MPH_TO_KT = 0.868976;
 const INHG_TO_HPA = 33.8639;
@@ -72,6 +74,8 @@ export default {
         if (pathname === '/api/history') return json(await getHistory(env, searchParams), cors, 60);
         if (pathname === '/api/records') return json(await cached('records', 600000, () => getRecords(env)), cors, 600);
         if (pathname === '/api/stats') {
+          // Privadas: solo con la clave (secreto STATS_KEY). Sin clave configurada, cerradas.
+          if (!env.STATS_KEY || searchParams.get('key') !== env.STATS_KEY) return json({ error: 'Clave incorrecta' }, cors, 0, 401);
           const days = Math.max(1, Math.min(400, parseInt(searchParams.get('days') || '30', 10) || 30));
           return json(await cached(`stats:${days}`, 600000, () => getStats(env, days)), cors, 600);
         }
@@ -87,8 +91,11 @@ export default {
     }
   },
 
-  // Limpieza diaria: borra lecturas brutas de más de 48 h. Las medias por minuto se quedan.
-  async scheduled(_event, env) {
+  // Cada 15 min: avisos privados (estación caída, batería baja).
+  // Una vez al día (03:15 UTC): limpieza de lecturas brutas de más de 48 h, récords y estadísticas viejas.
+  async scheduled(event, env) {
+    try { await checkAlerts(env); } catch (err) { console.error('Avisos:', err && err.stack ? err.stack : err); }
+    if (event && event.cron && event.cron !== '15 3 * * *') return;
     const res = await env.DB.prepare('DELETE FROM readings WHERE ts < ?').bind(Date.now() - RAW_KEEP_MS).run();
     console.log('Limpieza: borradas', res.meta && res.meta.changes, 'lecturas brutas');
     // Récords de temperatura: solo mira los 2 últimos días (no recorre todo el histórico cada vez).
@@ -179,10 +186,10 @@ async function ingest(request, env, ip) {
   await env.DB.batch([
     env.DB.prepare(
       `INSERT OR REPLACE INTO readings
-         (ts, wind_kt, gust_kt, max_gust_kt, dir, temp_c, humidity, pressure_hpa, uv, solar_wm2, rain_rate_mm, rain_day_mm, source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (ts, wind_kt, gust_kt, max_gust_kt, dir, temp_c, humidity, pressure_hpa, uv, solar_wm2, rain_rate_mm, rain_day_mm, source, batt_low)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(r.ts, r.wind_kt, r.gust_kt, r.max_gust_kt, r.dir, r.temp_c, r.humidity, r.pressure_hpa, r.uv, r.solar_wm2, r.rain_rate_mm, r.rain_day_mm,
-      String(form.stationtype || '').slice(0, 40) || null),
+      String(form.stationtype || '').slice(0, 40) || null, lowBatteries(form).join(',')),
     minuteUpsert(env.DB, r),
   ]);
   memo.delete('now');
@@ -254,6 +261,7 @@ function minuteUpsert(db, r) {
 async function getNow(env) {
   const row = await env.DB.prepare('SELECT * FROM readings ORDER BY ts DESC LIMIT 1').first();
   if (!row) return { online: false, reading: null };
+  delete row.batt_low; // solo para los avisos privados
   const age = Date.now() - row.ts;
   const stats = await cached('quality', 60000, () =>
     env.DB.prepare(
@@ -472,4 +480,66 @@ async function getStats(env, days) {
     app_share: t.visits ? Math.round(((t.app_visits || 0) / t.visits) * 100) : 0,
     by_day: byDay, countries, regions_es: regions, langs, devices, referrers: refs, hours, ads,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Baterías y avisos privados por Telegram
+// ---------------------------------------------------------------------------
+// Las estaciones Ecowitt mandan campos *batt*: unos son 0/1 (1 = baja), otros nivel 0-5 y otros voltios.
+const BATT_FLAG = /^(wh65|wh24|wh25|wh26|wh32)batt$|^batt\d+$/;
+const BATT_LEVEL = /pm25batt|leakbatt|wh57batt|co2_batt|wh45batt|lds_batt/;
+export function lowBatteries(f) {
+  const low = [];
+  for (const [k, raw] of Object.entries(f || {})) {
+    if (!/batt/i.test(k)) continue;
+    const v = Number(String(raw).replace(',', '.'));
+    if (!Number.isFinite(v)) continue;
+    const isLow = BATT_FLAG.test(k) ? v >= 1 : BATT_LEVEL.test(k) ? v <= 1 : v > 0 && (v >= 2 ? v < 2.4 : v < 1.2);
+    if (isLow) low.push(k);
+  }
+  return low;
+}
+
+async function telegram(env, text) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
+  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text }),
+  });
+  if (!res.ok) console.error('Telegram:', res.status, await res.text());
+  return res.ok;
+}
+
+const OFFLINE_ALERT_MS = 30 * 60 * 1000;
+const SENSOR_NAMES = { wh65batt: 'sensor exterior (viento, lluvia, temperatura)', wh25batt: 'sensor interior', wh80batt: 'anemómetro ultrasónico', wh90batt: 'sensor exterior' };
+
+// Decide qué avisar comparando con lo ya avisado (tabla records, claves alert_*). Devuelve los mensajes.
+export function alertDecisions(row, state, now) {
+  const msgs = [], next = { ...state };
+  if (!row) return { msgs, next };
+  const hhmm = new Date(row.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+  const simulated = /SIMUL/i.test(row.source || '');
+  const off = now - row.ts > OFFLINE_ALERT_MS;
+  if (off && !simulated && !state.offline) { msgs.push(`⚠️ La estación no envía datos desde las ${hhmm}.`); next.offline = 1; }
+  if (!off && state.offline) { msgs.push('✅ La estación vuelve a enviar datos.'); next.offline = 0; }
+  const low = (row.batt_low || '').split(',').filter(Boolean);
+  if (low.length && !state.batt) { msgs.push(`🔋 Batería baja: ${low.map((k) => SENSOR_NAMES[k] || k).join(', ')}. Conviene cambiarla pronto.`); next.batt = 1; }
+  if (!low.length && state.batt && !off) { msgs.push('🔋 Batería otra vez bien.'); next.batt = 0; }
+  return { msgs, next };
+}
+
+async function checkAlerts(env) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  const row = await env.DB.prepare('SELECT ts, source, batt_low FROM readings ORDER BY ts DESC LIMIT 1').first();
+  const { results } = await env.DB.prepare("SELECT key, value FROM records WHERE key LIKE 'alert_%'").all();
+  const state = {};
+  for (const r of results || []) state[r.key.slice(6)] = r.value;
+  const { msgs, next } = alertDecisions(row, state, Date.now());
+  for (const m of msgs) await telegram(env, m);
+  const changed = Object.keys(next).filter((k) => next[k] !== state[k]);
+  if (changed.length) {
+    await env.DB.batch(changed.map((k) => env.DB.prepare(
+      'INSERT INTO records (key, value, ts) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, ts = excluded.ts',
+    ).bind(`alert_${k}`, next[k], Date.now())));
+  }
 }
