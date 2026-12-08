@@ -278,6 +278,13 @@ function localToDate(s) {
 // ---------------------------------------------------------------------------
 // Pintar
 // ---------------------------------------------------------------------------
+// Hora corta; si no es de hoy, con el día delante (p. ej. «7 dic 14:05»).
+function whenShort(d) {
+  const day = (x) => x.toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ });
+  if (day(d) === day(new Date())) return hhmm(d);
+  return `${d.toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short', timeZone: CONFIG.TZ })} ${hhmm(d)}`;
+}
+
 function setStatus(kind, text) {
   const el = $('status');
   el.className = `status ${kind}`;
@@ -296,7 +303,7 @@ function renderWind() {
     const c = state.meteo.current;
     wind = c.wind_speed_10m; gust = c.wind_gusts_10m; dir = c.wind_direction_10m; maxg = null; model = true;
     const ago = st && st.reading && st.online && !reliable ? ` · ${t('stationReview')}`
-      : st && st.reading ? ` · ${t('stationNoData', { t: hhmm(new Date(st.reading.ts)) })}` : '';
+      : st && st.reading ? ` · ${t('stationNoData', { t: whenShort(new Date(st.reading.ts)) })}` : '';
     setStatus('model', `${t('model')}${ago}`);
   } else {
     setStatus(st ? 'off' : 'wait', st ? t('noData') : t('connecting'));
