@@ -160,17 +160,28 @@ function todayPoints() {
   return state.points.filter((p) => new Date(p.t).toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ }) === today);
 }
 
-// Arco con el abanico de direcciones de los últimos 15 minutos.
+// Mapa de calor sobre el anillo: 16 sectores con las últimas 2 h.
+// Opacidad = cuánto tiempo ha soplado de ese sector; color = fuerza media en ese sector.
 function renderDirRange() {
-  const last = state.points.slice(-3).map((p) => p.dir);
-  const el = $('dir-range');
-  if (last.length < 2) { el.setAttribute('d', ''); return; }
-  const ref = last[last.length - 1];
-  const rel = last.map((d) => ((d - ref + 540) % 360) - 180);
-  const a0 = ref + Math.min(...rel) - 4, a1 = ref + Math.max(...rel) + 4;
-  const p = (a) => [96 * Math.sin((a * Math.PI) / 180), -96 * Math.cos((a * Math.PI) / 180)];
-  const [x0, y0] = p(a0), [x1, y1] = p(a1);
-  el.setAttribute('d', `M${x0},${y0} A96,96 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1}`);
+  const g = $('dir-heat');
+  const pts = state.points.filter((p) => p.t > Date.now() - 2 * 3600000);
+  g.querySelectorAll('path').forEach((el) => el.remove());
+  if (!pts.length) return;
+  const n = new Array(16).fill(0), sum = new Array(16).fill(0);
+  for (const p of pts) { const i = Math.round(p.dir / 22.5) % 16; n[i]++; sum[i] += p.wind_kt; }
+  const max = Math.max(...n);
+  const xy = (a) => [96 * Math.sin((a * Math.PI) / 180), -96 * Math.cos((a * Math.PI) / 180)];
+  for (let i = 0; i < 16; i++) {
+    if (!n[i]) continue;
+    const a0 = i * 22.5 - 11, a1 = i * 22.5 + 11;
+    const [x0, y0] = xy(a0), [x1, y1] = xy(a1);
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.setAttribute('d', `M${x0},${y0} A96,96 0 0 1 ${x1},${y1}`);
+    el.setAttribute('class', 'heat');
+    el.style.stroke = windColor(sum[i] / n[i]);
+    el.style.strokeOpacity = (0.2 + 0.8 * (n[i] / max)).toFixed(2);
+    g.appendChild(el);
+  }
 }
 
 function renderTemp() {
