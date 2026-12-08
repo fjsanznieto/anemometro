@@ -390,6 +390,16 @@ function latin1(buf) {
   return s;
 }
 
+// Código de cielo de AEMET ("12", "14n", "25"...) a nubosidad aproximada en %.
+// Primera cifra = tipo (1 sin lluvia, 2-7 con lluvia/tormenta/nieve, 8 niebla); segunda = cuánto cubre.
+export function skyCloud(code) {
+  const c = String(code || '').replace(/\D/g, '');
+  if (c.length < 2) return null;
+  if (c[0] === '8') return 100;
+  if (c === '17') return 30; // nubes altas
+  return { 1: 0, 2: 20, 3: 40, 4: 65, 5: 85, 6: 100, 7: 30 }[c[1]] ?? null;
+}
+
 // Predicción horaria del municipio, simplificada: horas locales con viento y racha en nudos,
 // dirección en grados, temperatura y probabilidad de lluvia.
 export function parseAemetHoraria(data) {
@@ -409,7 +419,8 @@ export function parseAemetHoraria(data) {
       } else if (v.value !== undefined) o.gust_kt = Math.round((Number(v.value) / 1.852) * 10) / 10;
     }
     for (const v of dia.temperatura || []) if (v.periodo) h(v.periodo).temp = Number(v.value);
-    for (const v of dia.estadoCielo || []) if (v.periodo) h(v.periodo).sky = v.descripcion || '';
+    for (const v of dia.estadoCielo || []) if (v.periodo) { const o = h(v.periodo); o.sky = v.descripcion || ''; o.cloud = skyCloud(v.value); }
+    for (const v of dia.humedadRelativa || []) if (v.periodo) h(v.periodo).hum = Number(v.value);
     // la probabilidad de lluvia viene por tramos ("0814" = de 08 a 14 h): se reparte a cada hora
     for (const v of dia.probPrecipitacion || []) {
       const per = String(v.periodo || '');

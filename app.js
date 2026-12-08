@@ -1,4 +1,4 @@
-// Viento Punta Umbría: lee el servidor propio (estación) y Open-Meteo (marea, agua, olas, cielo, respaldo).
+// Viento Punta Umbría: lee el servidor propio (estación, previsión de AEMET y mar de Copernicus). El sol se calcula aquí.
 'use strict';
 
 const WORKER_URL = 'https://punta-umbria-windts.javisanz-984.workers.dev';
@@ -8,7 +8,6 @@ const CONFIG = {
   LAT: 37.17, LON: -6.96, TZ: 'Europe/Madrid',
   NOW_EVERY: 5000,          // dato actual
   CHART_EVERY: 60000,       // gráfica 24 h
-  OPENMETEO_EVERY: 15 * 60000,
   VERSION_EVERY: 60000,      // mira si hay una versión nueva de la web
 };
 // Permite probar contra otro servidor: index.html?api=http://localhost:8787
@@ -277,23 +276,41 @@ async function loadRecords() {
   } catch (e) { console.warn('Sin récords de temperatura', e); }
 }
 
-async function loadOpenMeteo() {
-  const base = `latitude=${CONFIG.LAT}&longitude=${CONFIG.LON}&timezone=${encodeURIComponent(CONFIG.TZ)}`;
-  try {
-    state.meteo = await getJSON(`https://api.open-meteo.com/v1/forecast?${base}&wind_speed_unit=kn&forecast_days=2` +
-      '&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,relative_humidity_2m,surface_pressure,uv_index' +
-      '&hourly=cloud_cover,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure' +
-      '&daily=sunrise,sunset,daylight_duration', 12000);
-  } catch (e) { console.warn('Open-Meteo previsión', e); }
-  try {
-    state.omMarine = await getJSON(`https://marine-api.open-meteo.com/v1/marine?${base}&forecast_days=2` +
-      '&hourly=sea_level_height_msl,sea_surface_temperature,wave_height,wave_direction,wave_period', 12000);
-  } catch (e) { console.warn('Open-Meteo marina', e); }
-  mergeMarine();
-  renderWind(); renderTemp(); renderTide(); renderDay(); renderWaves();
+// Orto y ocaso (ecuación del amanecer, ~1 min de error) para un día local "YYYY-MM-DD"
+function sunTimes(day) {
+  const rad = Math.PI / 180, J0 = 2451545;
+  const n = Math.round(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), 12) / 864e5 + 2440587.5 - J0);
+  const Js = n - CONFIG.LON / 360;
+  const M = (357.5291 + 0.98560028 * Js) % 360;
+  const C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  const L = (M + C + 180 + 102.9372) % 360;
+  const Jt = J0 + Js + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * L * rad);
+  const d = Math.asin(Math.sin(L * rad) * Math.sin(23.4397 * rad)), lat = CONFIG.LAT * rad;
+  const w = Math.acos((Math.sin(-0.833 * rad) - Math.sin(lat) * Math.sin(d)) / (Math.cos(lat) * Math.cos(d))) / rad;
+  const ms = (J) => (J - 2440587.5) * 864e5;
+  return { rise: new Date(ms(Jt - w / 360)), set: new Date(ms(Jt + w / 360)) };
+}
+const localStr = (d) => d.toLocaleString('sv-SE', { timeZone: CONFIG.TZ }).slice(0, 16).replace(' ', 'T');
+
+// "state.meteo" con la forma de siempre, pero hecho con la previsión de AEMET (por nuestro servidor) y el sol calculado.
+function buildMeteo() {
+  const now = new Date();
+  const days = [0, 1].map((k) => localStr(new Date(now.getTime() + k * 864e5)).slice(0, 10));
+  const sun = days.map(sunTimes);
+  const daily = { sunrise: sun.map((x) => localStr(x.rise)), sunset: sun.map((x) => localStr(x.set)), daylight_duration: sun.map((x) => (x.set - x.rise) / 1000) };
+  const hrs = (state.aemet && state.aemet.hours) || [];
+  const col = (k) => hrs.map((o) => (o[k] === undefined ? null : o[k]));
+  const hourly = { time: hrs.map((o) => o.t), cloud_cover: col('cloud'), precipitation_probability: col('rain_prob'),
+    wind_speed_10m: col('wind_kt'), wind_gusts_10m: col('gust_kt'), wind_direction_10m: col('dir') };
+  let current = null;
+  if (hrs.length) {
+    const o = hrs[hourIndex(hourly.time)];
+    current = { wind_speed_10m: o.wind_kt, wind_gusts_10m: o.gust_kt ?? null, wind_direction_10m: o.dir, temperature_2m: o.temp ?? null, relative_humidity_2m: o.hum ?? null };
+  }
+  state.meteo = { daily, hourly, current };
 }
 
-// Índice de la hora actual en una serie horaria de Open-Meteo (horas locales "YYYY-MM-DDTHH:00").
+// Índice de la hora actual en una serie horaria (horas locales "YYYY-MM-DDTHH:00").
 function hourIndex(times) {
   const nowLocal = new Date().toLocaleString('sv-SE', { timeZone: CONFIG.TZ }).slice(0, 13).replace(' ', 'T');
   const i = times.findIndex((t) => t.startsWith(nowLocal));
@@ -477,10 +494,6 @@ function pressureTrend(press) {
   let past = null;
   const pts = state.points.filter((p) => p.pressure_hpa !== null && p.pressure_hpa !== undefined && Math.abs(p.t - ago) < 20 * 60000);
   if (pts.length) past = pts.reduce((a, b) => (Math.abs(b.t - ago) < Math.abs(a.t - ago) ? b : a)).pressure_hpa;
-  else if (state.meteo && state.meteo.hourly && state.meteo.hourly.surface_pressure) {
-    const h = state.meteo.hourly, i = hourIndex(h.time);
-    if (i >= 3) past = h.surface_pressure[i - 3];
-  }
   if (past === null || past === undefined) return { d: null };
   return { d: press - past };
 }
@@ -508,7 +521,7 @@ function renderTemp() {
   const c = state.meteo && state.meteo.current;
   const air = r ? r.temp_c : c ? c.temperature_2m : null;
   const hum = r ? r.humidity : c ? c.relative_humidity_2m : null;
-  const press = r ? r.pressure_hpa : c ? c.surface_pressure : null;
+  const press = r ? r.pressure_hpa : null;
   let water = null;
   if (state.marine) { const h = state.marine.hourly; water = h.sea_surface_temperature[hourIndex(h.time)]; }
   $('air').textContent = air === null ? '--' : `${fmt1(air)}°`;
@@ -923,7 +936,7 @@ function renderChart() {
   }
 }
 
-// Previsión de viento y lluvia: AEMET (por nuestro servidor) si hay; si no, Open-Meteo.
+// Previsión de viento y lluvia: AEMET (por nuestro servidor).
 const AEMET_KEYS = { wind_speed_10m: 'wind_kt', precipitation_probability: 'rain_prob' };
 function fcSeries(key) {
   const h = state.aemet && state.aemet.hours;
@@ -940,27 +953,21 @@ function fcNow(key) {
   for (const p of s) if (p.x <= now) v = p.y;
   return v;
 }
-// Mar: Copernicus Marine (tarea diaria, por nuestro servidor) y, donde falte, Open-Meteo.
-const MARINE_KEYS = ['sea_level_height_msl', 'sea_surface_temperature', 'wave_height', 'wave_direction', 'wave_period'];
+// Mar: Copernicus Marine (tarea diaria, por nuestro servidor).
 function mergeMarine() {
-  const cop = state.cop, om = state.omMarine && state.omMarine.hourly;
-  if (!cop || !cop.time || !cop.time.length) { state.marine = state.omMarine || null; return; }
-  const idx = {};
-  if (om) om.time.forEach((tm, i) => { idx[tm] = i; });
-  const hourly = { time: cop.time };
-  for (const k of MARINE_KEYS)
-    hourly[k] = cop.time.map((tm, i) => (cop[k] && cop[k][i] !== null && cop[k][i] !== undefined ? cop[k][i] : om && om[k] && idx[tm] !== undefined ? om[k][idx[tm]] : null));
-  state.marine = { hourly };
+  const cop = state.cop;
+  state.marine = cop && cop.time && cop.time.length ? { hourly: { time: cop.time, ...Object.fromEntries(['sea_level_height_msl', 'sea_surface_temperature', 'wave_height', 'wave_direction', 'wave_period'].map((k) => [k, cop[k] || cop.time.map(() => null)])) } } : null;
 }
 async function loadCopernicus() {
   try { state.cop = await getJSON(`${CONFIG.API}/api/marine`, 10000); }
-  catch (e) { console.warn('Sin datos de Copernicus (se usa Open-Meteo)', e); return; }
-  mergeMarine(); renderTemp(); renderTide(); renderWaves(); renderWind(); applyStaticTexts();
+  catch (e) { console.warn('Sin datos de Copernicus', e); return; }
+  mergeMarine(); renderTemp(); renderTide(); renderWaves(); renderWind();
 }
 
 async function loadAemet() {
-  try { state.aemet = await getJSON(`${CONFIG.API}/api/aemet/forecast`, 10000); renderWind(); renderDay(); applyStaticTexts(); }
-  catch (e) { console.warn('Sin previsión AEMET (se usa Open-Meteo)', e); }
+  try { state.aemet = await getJSON(`${CONFIG.API}/api/aemet/forecast`, 10000); }
+  catch (e) { console.warn('Sin previsión AEMET', e); }
+  buildMeteo(); renderWind(); renderTemp(); renderDay();
 }
 
 function hourlySeries(src, key) {
@@ -1322,13 +1329,12 @@ document.addEventListener('DOMContentLoaded', () => {
     openRadar();
   });
   $('radar').addEventListener('close', () => clearInterval(radarTimer));
-  loadNow(); load24h(); loadOpenMeteo(); loadAemet(); loadCopernicus(); loadRecords(); loadSponsor();
+  buildMeteo(); loadNow(); load24h(); loadAemet(); loadCopernicus(); loadRecords(); loadSponsor();
   setInterval(loadRecords, 3600000);
   // Con la web en segundo plano o la pantalla apagada no se pide nada; al volver, se pone al día.
   const visible = (fn) => () => { if (!document.hidden) fn(); };
   setInterval(visible(loadNow), CONFIG.NOW_EVERY);
   setInterval(visible(load24h), CONFIG.CHART_EVERY);
-  setInterval(visible(loadOpenMeteo), CONFIG.OPENMETEO_EVERY);
   setInterval(visible(loadAemet), 30 * 60000);
   setInterval(visible(loadCopernicus), 60 * 60000);
   let hiddenAt = null;
@@ -1339,7 +1345,7 @@ document.addEventListener('DOMContentLoaded', () => {
     hiddenAt = null;
     if (away > CONFIG.NOW_EVERY) loadNow();
     if (away > CONFIG.CHART_EVERY) load24h();
-    if (away > CONFIG.OPENMETEO_EVERY) loadOpenMeteo();
+    if (away > 30 * 60000) { loadAemet(); loadCopernicus(); }
   });
   setInterval(tickClock, 15000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

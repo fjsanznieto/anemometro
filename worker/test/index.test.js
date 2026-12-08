@@ -103,11 +103,12 @@ test('AEMET: predicción horaria a nudos, grados y lluvia por hora', async () =>
     ],
     temperatura: [{ value: '17', periodo: '14' }, { value: '13', periodo: '22' }],
     estadoCielo: [{ value: '12', periodo: '14', descripcion: 'Poco nuboso' }],
+    humedadRelativa: [{ value: '70', periodo: '14' }],
     probPrecipitacion: [{ value: '10', periodo: '1420' }, { value: '40', periodo: '2002' }],
   }] } }];
   const { hours } = parseAemetHoraria(data);
   assert.equal(hours.length, 2);
-  assert.deepEqual(hours[0], { t: '2026-12-08T14:00', wind_kt: 10.8, dir: 225, gust_kt: 20, temp: 17, sky: 'Poco nuboso', rain_prob: 10 });
+  assert.deepEqual(hours[0], { t: '2026-12-08T14:00', wind_kt: 10.8, dir: 225, gust_kt: 20, temp: 17, sky: 'Poco nuboso', cloud: 20, hum: 70, rain_prob: 10 });
   assert.equal(hours[1].dir, null);
   assert.equal(hours[1].rain_prob, 40);
 });

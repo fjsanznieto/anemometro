@@ -28,7 +28,7 @@ const STR = {
     wavesTitle: 'La flecha va hacia donde van las olas. De fondo, el mapa de Punta Umbría.',
     height: 'altura', period: 'periodo', origin: 'origen',
     share: 'Compartir por WhatsApp',
-    footer: 'Estación propia en Punta Umbría · Marea, agua, olas y previsión: {link} (modelo, no apto para navegación)',
+    footer: 'Estación propia en Punta Umbría · Previsión: AEMET · Mar: E.U. Copernicus Marine Service Information (modelos, no aptos para navegación)',
     close: 'Cerrar', language: 'Idioma',
     shareNow: 'Punta Umbría ahora: {w} nudos, racha {g}, {d}.', shareGeneric: 'Viento en Punta Umbría:',
     chMean: 'Media', chGust: 'Racha', chDir: 'Dirección', chAir: 'Aire', chWater: 'Agua', chLevel: 'Nivel', chHeight: 'Altura',
@@ -65,7 +65,7 @@ const STR = {
     wavesTitle: 'The arrow points where the waves are going. The background is a map of Punta Umbría.',
     height: 'height', period: 'period', origin: 'from',
     share: 'Share on WhatsApp',
-    footer: 'Our own station in Punta Umbría · Tide, water, waves and forecast: {link} (model, not for navigation)',
+    footer: 'Our own station in Punta Umbría · Forecast: AEMET · Sea: E.U. Copernicus Marine Service Information (models, not for navigation)',
     close: 'Close', language: 'Language',
     shareNow: 'Punta Umbría now: {w} knots, gusts {g}, {d}.', shareGeneric: 'Wind in Punta Umbría:',
     chMean: 'Average', chGust: 'Gust', chDir: 'Direction', chAir: 'Air', chWater: 'Water', chLevel: 'Level', chHeight: 'Height',
@@ -102,7 +102,7 @@ const STR = {
     wavesTitle: 'La flèche va là où vont les vagues. En fond, la carte de Punta Umbría.',
     height: 'hauteur', period: 'période', origin: 'origine',
     share: 'Partager sur WhatsApp',
-    footer: 'Notre propre station à Punta Umbría · Marée, eau, vagues et prévisions : {link} (modèle, pas pour la navigation)',
+    footer: 'Notre propre station à Punta Umbría · Prévisions : AEMET · Mer : E.U. Copernicus Marine Service Information (modèles, pas pour la navigation)',
     close: 'Fermer', language: 'Langue',
     shareNow: 'Punta Umbría maintenant : {w} nœuds, rafales {g}, {d}.', shareGeneric: 'Vent à Punta Umbría :',
     chMean: 'Moyen', chGust: 'Rafale', chDir: 'Direction', chAir: 'Air', chWater: 'Eau', chLevel: 'Niveau', chHeight: 'Hauteur',
@@ -139,7 +139,7 @@ const STR = {
     wavesTitle: 'Der Pfeil zeigt, wohin die Wellen laufen. Im Hintergrund die Karte von Punta Umbría.',
     height: 'Höhe', period: 'Periode', origin: 'aus',
     share: 'Per WhatsApp teilen',
-    footer: 'Eigene Station in Punta Umbría · Gezeiten, Wasser, Wellen und Vorhersage: {link} (Modell, nicht für die Navigation)',
+    footer: 'Eigene Station in Punta Umbría · Vorhersage: AEMET · Meer: E.U. Copernicus Marine Service Information (Modelle, nicht für die Navigation)',
     close: 'Schließen', language: 'Sprache',
     shareNow: 'Punta Umbría jetzt: {w} Knoten, Böen {g}, {d}.', shareGeneric: 'Wind in Punta Umbría:',
     chMean: 'Mittel', chGust: 'Böe', chDir: 'Richtung', chAir: 'Luft', chWater: 'Wasser', chLevel: 'Pegel', chHeight: 'Höhe',
@@ -176,7 +176,7 @@ const STR = {
     wavesTitle: 'A seta aponta para onde vão as ondas. Ao fundo, o mapa de Punta Umbría.',
     height: 'altura', period: 'período', origin: 'origem',
     share: 'Partilhar no WhatsApp',
-    footer: 'Estação própria em Punta Umbría · Maré, água, ondas e previsão: {link} (modelo, não serve para navegação)',
+    footer: 'Estação própria em Punta Umbría · Previsão: AEMET · Mar: E.U. Copernicus Marine Service Information (modelos, não servem para navegação)',
     close: 'Fechar', language: 'Idioma',
     shareNow: 'Punta Umbría agora: {w} nós, rajadas {g}, {d}.', shareGeneric: 'Vento em Punta Umbría:',
     chMean: 'Média', chGust: 'Rajada', chDir: 'Direção', chAir: 'Ar', chWater: 'Água', chLevel: 'Nível', chHeight: 'Altura',
@@ -219,7 +219,7 @@ function applyStaticTexts() {
   document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.setAttribute('title', t(el.dataset.i18nTitle)); });
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   const f = document.getElementById('footer-text');
-  if (f) f.innerHTML = t('footer', { link: '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>' }) + (typeof state !== 'undefined' && state.aemet ? ' · Viento y lluvia previstos: AEMET' : '') + (typeof state !== 'undefined' && state.cop ? ' · Mar: E.U. Copernicus Marine Service Information' : '') + ` · ${typeof MAP_CREDIT === 'string' ? MAP_CREDIT : 'Esri, Maxar, Earthstar Geographics'}`;
+  if (f) f.textContent = `${t('footer')} · ${typeof MAP_CREDIT === 'string' ? MAP_CREDIT : 'Esri, Maxar, Earthstar Geographics'}`;
   const w = document.getElementById('compass-w');
   if (w) w.textContent = t('sectors')[12];
   const ww = document.getElementById('wave-w');
