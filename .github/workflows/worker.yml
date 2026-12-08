@@ -72,5 +72,14 @@ jobs:
       - name: Mensaje de prueba por Telegram (solo al lanzarlo a mano)
         if: ${{ github.event_name == 'workflow_dispatch' && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}
         run: |
-          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-            -d chat_id="${TELEGRAM_CHAT_ID}" --data-urlencode text="✅ Avisos de la estación de Punta Umbría activados." > /dev/null
+          RES=$(curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="$(echo "$TELEGRAM_CHAT_ID" | tr -d '[:space:]')" --data-urlencode text="✅ Avisos de la estación de Punta Umbría activados.")
+          if echo "$RES" | grep -q '"ok":true'; then echo "Mensaje enviado"; exit 0; fi
+          DESC=$(echo "$RES" | sed -n 's/.*"description":"\([^"]*\)".*/\1/p')
+          echo "::error::Telegram dice: $DESC"
+          case "$DESC" in
+            *"chat not found"*) echo "::error::Abre tu bot en Telegram y pulsa Iniciar (Start), y revisa que TELEGRAM_CHAT_ID sea tu número de @userinfobot." ;;
+            *"Unauthorized"*|*"Not Found"*) echo "::error::El TELEGRAM_BOT_TOKEN no es válido: cópialo otra vez de @BotFather." ;;
+            *"blocked"*) echo "::error::Has bloqueado al bot: desbloquéalo en Telegram." ;;
+          esac
+          exit 1
