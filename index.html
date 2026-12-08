@@ -47,7 +47,11 @@
     <section class="card temp" data-detail="temp" tabindex="0" aria-label="Temperaturas">
       <h2>Temperatura</h2>
       <div class="thermo">
-        <div class="tube"><div id="thermo-fill"></div></div>
+        <div class="tubewrap">
+          <div class="tube"><div id="thermo-fill"></div></div>
+          <div id="t-max" class="tmark max" hidden><i></i><span></span></div>
+          <div id="t-min" class="tmark min" hidden><i></i><span></span></div>
+        </div>
         <div class="vals">
           <p><b id="air">--</b><small>aire</small></p>
           <p><b id="water">--</b><small>agua</small></p>

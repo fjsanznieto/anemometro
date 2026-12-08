@@ -104,3 +104,12 @@ dialog h2 { margin: 0 0 12px; font-size: 1rem; }
   background: repeating-linear-gradient(135deg, #713f12 0 12px, #854d0e 12px 24px); color: #fef3c7; border: 1px solid #eab308; }
 .test-banner[hidden] { display: none; }
 .grid .card.wind .pill.test { background: #854d0e; color: #fef3c7; }
+
+/* Mínima y máxima del día sobre el termómetro */
+.tubewrap { position: relative; width: 64px; height: 150px; flex: none; }
+.tmark { position: absolute; left: 0; right: 0; height: 0; display: flex; align-items: center; transition: bottom 1s; }
+.tmark i { width: 22px; height: 0; border-top: 2px solid; margin-left: -4px; }
+.tmark span { font-size: .68rem; font-weight: 700; margin-left: 3px; white-space: nowrap; transform: translateY(0); }
+.tmark.max { color: #fb923c; } .tmark.min { color: #60a5fa; }
+.tmark.max span { transform: translateY(-6px); } .tmark.min span { transform: translateY(6px); }
+.tmark[hidden] { display: none; }

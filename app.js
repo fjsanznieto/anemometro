@@ -52,6 +52,7 @@ async function load24h() {
   } catch (e) { console.warn('Sin gráfica 24 h', e); }
   renderChart();
   renderWind();
+  renderTemp();
 }
 
 async function loadOpenMeteo() {
@@ -161,7 +162,18 @@ function renderTemp() {
   $('water').textContent = water === null ? '--' : `${fmt1(water)}°`;
   $('hum').textContent = hum === null ? '--' : `${fmt0(hum)}%`;
   $('press').textContent = press === null ? '--' : `${fmt0(press)}`;
-  if (air !== null) $('thermo-fill').style.height = `${Math.max(4, Math.min(100, ((air + 5) / 45) * 100))}%`;
+  const scale = (t) => Math.max(4, Math.min(100, ((t + 5) / 45) * 100)); // escala del tubo: -5 °C a 40 °C
+  if (air !== null) $('thermo-fill').style.height = `${scale(air)}%`;
+  // Mínima y máxima de hoy (aire), marcadas sobre la barra
+  const temps = todayPoints().map((p) => p.temp_c).filter((t) => t !== null && !Number.isNaN(t));
+  if (air !== null && r) temps.push(air);
+  for (const [id, val, txt] of [['t-max', temps.length ? Math.max(...temps) : null, 'máx'], ['t-min', temps.length ? Math.min(...temps) : null, 'mín']]) {
+    const el = $(id);
+    el.hidden = val === null;
+    if (val === null) continue;
+    el.style.bottom = `${scale(val)}%`;
+    el.querySelector('span').textContent = `${txt} ${fmt1(val)}°`;
+  }
 }
 
 // Pleamares y bajamares a partir de la serie horaria del nivel del mar (interpolación parabólica).
