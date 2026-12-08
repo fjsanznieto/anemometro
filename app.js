@@ -1,0 +1,361 @@
+// Viento Punta Umbría: lee el servidor propio (estación) y Open-Meteo (marea, agua, olas, cielo, respaldo).
+'use strict';
+
+const CONFIG = {
+  API: 'https://punta-umbria-windts.javisanz-984.workers.dev',
+  LAT: 37.17, LON: -6.96, TZ: 'Europe/Madrid',
+  NOW_EVERY: 5000,          // dato actual
+  CHART_EVERY: 60000,       // gráfica 24 h
+  OPENMETEO_EVERY: 15 * 60000,
+};
+// Permite probar contra otro servidor: index.html?api=http://localhost:8787
+const apiParam = new URLSearchParams(location.search).get('api');
+if (apiParam) CONFIG.API = apiParam.replace(/\/$/, '');
+
+const $ = (id) => document.getElementById(id);
+const fmt1 = (v) => (v === null || v === undefined || Number.isNaN(v) ? '--' : (Math.round(v * 10) / 10).toLocaleString('es-ES'));
+const fmt0 = (v) => (v === null || v === undefined || Number.isNaN(v) ? '--' : Math.round(v).toString());
+const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TZ });
+const SECTORS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
+const cardinal = (deg) => SECTORS[Math.round(deg / 22.5) % 16];
+
+const BEAUFORT = [1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64];
+const BEAUFORT_TXT = ['Calma', 'Ventolina', 'Flojito', 'Flojo', 'Bonancible', 'Fresquito', 'Fresco', 'Frescachón', 'Temporal', 'Temporal fuerte', 'Temporal duro', 'Temporal muy duro', 'Huracán'];
+const beaufort = (kt) => { let b = 0; while (b < BEAUFORT.length && kt >= BEAUFORT[b]) b++; return b; };
+const windColor = (kt) => (kt < 8 ? '#94a3b8' : kt < 12 ? '#60a5fa' : kt < 19 ? '#22c55e' : kt < 25 ? '#eab308' : kt < 32 ? '#f97316' : '#ef4444');
+
+const state = { now: null, points: [], meteo: null, marine: null, chart: null, detailChart: null };
+
+// ---------------------------------------------------------------------------
+// Datos
+// ---------------------------------------------------------------------------
+async function getJSON(url, ms = 8000) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(ms), cache: 'no-store' });
+  if (!r.ok) throw new Error(`${r.status} ${url}`);
+  return r.json();
+}
+
+async function loadNow() {
+  try {
+    state.now = await getJSON(`${CONFIG.API}/api/now`);
+  } catch (e) {
+    console.warn('Sin respuesta del servidor', e);
+    state.now = null;
+  }
+  renderWind();
+}
+
+async function load24h() {
+  try {
+    const d = await getJSON(`${CONFIG.API}/api/24h?step=5`);
+    state.points = d.points || [];
+  } catch (e) { console.warn('Sin gráfica 24 h', e); }
+  renderChart();
+  renderWind();
+}
+
+async function loadOpenMeteo() {
+  const base = `latitude=${CONFIG.LAT}&longitude=${CONFIG.LON}&timezone=${encodeURIComponent(CONFIG.TZ)}`;
+  try {
+    state.meteo = await getJSON(`https://api.open-meteo.com/v1/forecast?${base}&wind_speed_unit=kn&forecast_days=2` +
+      '&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,relative_humidity_2m,surface_pressure' +
+      '&hourly=cloud_cover,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m' +
+      '&daily=sunrise,sunset,daylight_duration', 12000);
+  } catch (e) { console.warn('Open-Meteo previsión', e); }
+  try {
+    state.marine = await getJSON(`https://marine-api.open-meteo.com/v1/marine?${base}&forecast_days=2` +
+      '&hourly=sea_level_height_msl,sea_surface_temperature,wave_height,wave_direction,wave_period', 12000);
+  } catch (e) { console.warn('Open-Meteo marina', e); }
+  renderWind(); renderTemp(); renderTide(); renderDay(); renderWaves();
+}
+
+// Índice de la hora actual en una serie horaria de Open-Meteo (horas locales "YYYY-MM-DDTHH:00").
+function hourIndex(times) {
+  const nowLocal = new Date().toLocaleString('sv-SE', { timeZone: CONFIG.TZ }).slice(0, 13).replace(' ', 'T');
+  const i = times.findIndex((t) => t.startsWith(nowLocal));
+  return i < 0 ? 0 : i;
+}
+// Convierte "YYYY-MM-DDTHH:MM" (hora de Madrid) a Date.
+function localToDate(s) {
+  const guess = new Date(s + 'Z');
+  const off = new Date(guess.toLocaleString('en-US', { timeZone: CONFIG.TZ })) - new Date(guess.toLocaleString('en-US', { timeZone: 'UTC' }));
+  return new Date(guess - off);
+}
+
+// ---------------------------------------------------------------------------
+// Pintar
+// ---------------------------------------------------------------------------
+function setStatus(kind, text) {
+  const el = $('status');
+  el.className = `status ${kind}`;
+  el.querySelector('span').textContent = text;
+}
+
+function renderWind() {
+  const st = state.now;
+  let wind, gust, maxg, dir, model = false;
+
+  if (st && st.reading && st.online) {
+    ({ wind_kt: wind, gust_kt: gust, max_gust_kt: maxg, dir } = st.reading);
+    setStatus('live', `En vivo · ${hhmm(new Date(st.reading.ts))}`);
+  } else if (state.meteo && state.meteo.current) {
+    const c = state.meteo.current;
+    wind = c.wind_speed_10m; gust = c.wind_gusts_10m; dir = c.wind_direction_10m; maxg = null; model = true;
+    const ago = st && st.reading ? ` · estación sin datos desde ${hhmm(new Date(st.reading.ts))}` : '';
+    setStatus('model', `Modelo${ago}`);
+  } else {
+    setStatus(st ? 'off' : 'wait', st ? 'Sin datos' : 'Conectando…');
+  }
+  if (maxg === null && state.points.length) maxg = Math.max(...todayPoints().map((p) => p.gust_kt));
+
+  $('wind').textContent = fmt1(wind);
+  $('wind').style.color = wind !== undefined ? windColor(wind) : '';
+  $('gust').textContent = fmt1(gust);
+  $('maxgust').textContent = fmt1(maxg);
+  if (dir !== undefined && dir !== null) {
+    // La flecha sale del lado de donde viene el viento y apunta hacia el centro.
+    $('arrow').style.transform = `rotate(${dir}deg)`;
+    $('dirtxt').textContent = cardinal(dir);
+    $('dirdeg').textContent = `${Math.round(dir)}°`;
+  }
+  if (wind !== undefined && wind !== null) {
+    const b = beaufort(wind);
+    $('beaufort').textContent = `${b} Beaufort · ${BEAUFORT_TXT[b]}${model ? ' · modelo' : ''}`;
+  }
+  renderDirRange();
+  if (st && st.reading && st.online) renderTemp();
+}
+
+function todayPoints() {
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ });
+  return state.points.filter((p) => new Date(p.t).toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ }) === today);
+}
+
+// Arco con el abanico de direcciones de los últimos 15 minutos.
+function renderDirRange() {
+  const last = state.points.slice(-3).map((p) => p.dir);
+  const el = $('dir-range');
+  if (last.length < 2) { el.setAttribute('d', ''); return; }
+  const ref = last[last.length - 1];
+  const rel = last.map((d) => ((d - ref + 540) % 360) - 180);
+  const a0 = ref + Math.min(...rel) - 4, a1 = ref + Math.max(...rel) + 4;
+  const p = (a) => [96 * Math.sin((a * Math.PI) / 180), -96 * Math.cos((a * Math.PI) / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  el.setAttribute('d', `M${x0},${y0} A96,96 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1}`);
+}
+
+function renderTemp() {
+  const r = state.now && state.now.online ? state.now.reading : null;
+  const c = state.meteo && state.meteo.current;
+  const air = r ? r.temp_c : c ? c.temperature_2m : null;
+  const hum = r ? r.humidity : c ? c.relative_humidity_2m : null;
+  const press = r ? r.pressure_hpa : c ? c.surface_pressure : null;
+  let water = null;
+  if (state.marine) { const h = state.marine.hourly; water = h.sea_surface_temperature[hourIndex(h.time)]; }
+  $('air').textContent = air === null ? '--' : `${fmt1(air)}°`;
+  $('water').textContent = water === null ? '--' : `${fmt1(water)}°`;
+  $('hum').textContent = hum === null ? '--' : `${fmt0(hum)}%`;
+  $('press').textContent = press === null ? '--' : `${fmt0(press)}`;
+  if (air !== null) $('thermo-fill').style.height = `${Math.max(4, Math.min(100, ((air + 5) / 45) * 100))}%`;
+}
+
+// Pleamares y bajamares a partir de la serie horaria del nivel del mar (interpolación parabólica).
+function tideExtremes(times, levels) {
+  const out = [];
+  for (let i = 1; i < levels.length - 1; i++) {
+    const [a, b, c] = [levels[i - 1], levels[i], levels[i + 1]];
+    const high = b > a && b >= c, low = b < a && b <= c;
+    if (!high && !low) continue;
+    const den = a - 2 * b + c;
+    const off = den ? (0.5 * (a - c)) / den : 0;
+    const t = new Date(localToDate(times[i]).getTime() + off * 3600000);
+    out.push({ t, h: b - 0.25 * (a - c) * off, high });
+  }
+  return out;
+}
+
+function renderTide() {
+  if (!state.marine) return;
+  const { time, sea_level_height_msl: lv } = state.marine.hourly;
+  if (!lv || lv.every((v) => v === null)) return;
+  const i = hourIndex(time);
+  const now = lv[i];
+  const ext = tideExtremes(time, lv);
+  const nowMs = Date.now();
+  const nextHigh = ext.find((e) => e.high && e.t > nowMs);
+  const nextLow = ext.find((e) => !e.high && e.t > nowMs);
+  const day = lv.slice(Math.max(0, i - 12), i + 13).filter((v) => v !== null);
+  const min = Math.min(...day), max = Math.max(...day);
+  $('tide-fill').style.height = `${max > min ? Math.round(((now - min) / (max - min)) * 100) : 50}%`;
+  $('tide-now').textContent = `${fmt1(now)} m`;
+  $('tide-trend').textContent = lv[i + 1] > now ? '↑ sube' : '↓ baja';
+  const lbl = (e) => (e ? `${hhmm(e.t)} · ${fmt1(e.h)} m` : '--');
+  $('tide-next-high').textContent = lbl(nextHigh);
+  $('tide-next-low').textContent = lbl(nextLow);
+}
+
+function moonPhase(date = new Date()) {
+  const synodic = 29.530588853;
+  const age = (((date - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % synodic + synodic) % synodic;
+  const illum = (1 - Math.cos((2 * Math.PI * age) / synodic)) / 2;
+  const icons = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+  return { illum, icon: icons[Math.round((age / synodic) * 8) % 8] };
+}
+
+function renderDay() {
+  const m = moonPhase();
+  $('moon').textContent = `${Math.round(m.illum * 100)}%`;
+  $('moon-icon').textContent = m.icon;
+  if (!state.meteo) return;
+  const d = state.meteo.daily;
+  const rise = localToDate(d.sunrise[0]), set = localToDate(d.sunset[0]);
+  $('sunrise').textContent = hhmm(rise);
+  $('sunset').textContent = hhmm(set);
+  const h = d.daylight_duration[0] / 3600;
+  $('daylight').textContent = `${Math.floor(h)} h ${Math.round((h % 1) * 60)} min de luz`;
+  const midnight = localToDate(d.sunrise[0].slice(0, 10) + 'T00:00');
+  const pct = (t) => `${Math.max(0, Math.min(100, ((t - midnight) / 864000)))}%`;
+  $('day-light').style.left = pct(rise);
+  $('day-light').style.width = `${((set - rise) / 864000)}%`;
+  $('day-now').style.left = pct(new Date());
+  const hi = hourIndex(state.meteo.hourly.time);
+  $('clouds').textContent = `${fmt0(state.meteo.hourly.cloud_cover[hi])}%`;
+  $('rainprob').textContent = `${fmt0(state.meteo.hourly.precipitation_probability[hi])}%`;
+}
+
+function renderWaves() {
+  if (!state.marine) return;
+  const h = state.marine.hourly, i = hourIndex(h.time);
+  $('wave-h').textContent = h.wave_height[i] === null ? '--' : `${fmt1(h.wave_height[i])} m`;
+  $('wave-p').textContent = h.wave_period[i] === null ? '--' : `${fmt0(h.wave_period[i])} s`;
+  const d = h.wave_direction[i];
+  if (d !== null) {
+    $('wave-d').textContent = `${cardinal(d)} ${Math.round(d)}°`;
+    $('wave-arrow').style.transform = `rotate(${d + 180}deg)`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Gráficas
+// ---------------------------------------------------------------------------
+const AXIS = { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8a9ab5', font: { size: 10 } } };
+
+function windDatasets(points) {
+  const top = Math.max(10, ...points.map((p) => p.gust_kt)) + 3;
+  return [
+    { label: 'Media', data: points.map((p) => ({ x: p.t, y: p.wind_kt })), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.12)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 },
+    { label: 'Racha', data: points.map((p) => ({ x: p.t, y: p.gust_kt })), borderColor: '#fb923c', tension: .3, borderWidth: 1.2, pointRadius: 0 },
+    { // Flechas de dirección, una por hora
+      label: 'Dirección', type: 'scatter',
+      data: points.filter((p, i) => i % 12 === 0).map((p) => ({ x: p.t, y: top, dir: p.dir })),
+      pointStyle: 'triangle', pointRadius: 6, backgroundColor: '#cbd5e1', borderWidth: 0,
+      pointRotation: (ctx) => (ctx.raw ? ctx.raw.dir + 180 : 0),
+    },
+  ];
+}
+
+function timeChartOptions(extra = {}) {
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: {
+        title: (items) => (items.length ? hhmm(new Date(items[0].parsed.x)) : ''),
+        label: (it) => (it.dataset.label === 'Dirección' ? `Dirección ${cardinal(it.raw.dir)} ${it.raw.dir}°` : `${it.dataset.label}: ${fmt1(it.parsed.y)}`),
+      } },
+    },
+    scales: {
+      x: { type: 'linear', ...AXIS, ticks: { ...AXIS.ticks, maxRotation: 0, stepSize: 3 * 3600000, callback: (v) => hhmm(new Date(v)) } },
+      y: { ...AXIS, beginAtZero: true, ...extra.y },
+    },
+  };
+}
+
+function renderChart() {
+  if (!window.Chart || !state.points.length) return;
+  const ds = windDatasets(state.points);
+  if (state.chart) {
+    state.chart.data.datasets.forEach((d, i) => { d.data = ds[i].data; });
+    state.chart.update('none');
+  } else {
+    state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: timeChartOptions({ y: { title: { display: true, text: 'nudos', color: '#8a9ab5' } } }) });
+  }
+}
+
+function hourlySeries(src, key) {
+  return src.hourly.time.map((t, i) => ({ x: localToDate(t).getTime(), y: src.hourly[key][i] })).filter((p) => p.y !== null);
+}
+
+function openDetail(kind) {
+  if (!window.Chart) return;
+  let title, datasets, yTitle;
+  if (kind === 'wind') {
+    title = 'Viento · últimas 24 h'; yTitle = 'nudos'; datasets = windDatasets(state.points);
+  } else if (kind === 'temp') {
+    title = 'Temperatura del aire · últimas 24 h'; yTitle = '°C';
+    datasets = [{ label: 'Aire', data: state.points.map((p) => ({ x: p.t, y: p.temp_c })), borderColor: '#f97316', pointRadius: 0, tension: .3 }];
+    if (state.marine) datasets.push({ label: 'Agua', data: hourlySeries(state.marine, 'sea_surface_temperature'), borderColor: '#38bdf8', pointRadius: 0, tension: .3 });
+  } else if (kind === 'tide' && state.marine) {
+    title = 'Marea · hoy y mañana (modelo)'; yTitle = 'm';
+    datasets = [{ label: 'Nivel', data: hourlySeries(state.marine, 'sea_level_height_msl'), borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,.15)', fill: true, pointRadius: 0, tension: .4 }];
+  } else if (kind === 'waves' && state.marine) {
+    title = 'Olas · hoy y mañana (modelo)'; yTitle = 'm';
+    datasets = [{ label: 'Altura', data: hourlySeries(state.marine, 'wave_height'), borderColor: '#38bdf8', pointRadius: 0, tension: .3 }];
+  } else if (kind === 'sky' && state.meteo) {
+    title = 'Cielo y viento previsto · hoy y mañana'; yTitle = '% / nudos';
+    datasets = [
+      { label: 'Nubes %', data: hourlySeries(state.meteo, 'cloud_cover'), borderColor: '#94a3b8', pointRadius: 0 },
+      { label: 'Lluvia %', data: hourlySeries(state.meteo, 'precipitation_probability'), borderColor: '#60a5fa', pointRadius: 0 },
+      { label: 'Viento previsto', data: hourlySeries(state.meteo, 'wind_speed_10m'), borderColor: '#22c55e', pointRadius: 0 },
+    ];
+  } else return;
+
+  $('detail-title').textContent = title;
+  if (state.detailChart) state.detailChart.destroy();
+  const opts = timeChartOptions({ y: { beginAtZero: kind !== 'tide' && kind !== 'temp', title: { display: true, text: yTitle, color: '#8a9ab5' } } });
+  opts.plugins.legend = { display: datasets.length > 1, labels: { color: '#8a9ab5', filter: (l) => l.text !== 'Dirección' } };
+  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts });
+  $('detail').showModal();
+}
+
+// ---------------------------------------------------------------------------
+// Arranque
+// ---------------------------------------------------------------------------
+function buildTicks() {
+  const g = $('ticks');
+  for (let a = 0; a < 360; a += 22.5) {
+    const major = a % 90 === 0;
+    const r0 = major ? 84 : 88, r1 = 96, s = Math.sin((a * Math.PI) / 180), c = -Math.cos((a * Math.PI) / 180);
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('x1', r0 * s); l.setAttribute('y1', r0 * c); l.setAttribute('x2', r1 * s); l.setAttribute('y2', r1 * c);
+    l.setAttribute('class', major ? 'tick major' : 'tick');
+    g.appendChild(l);
+  }
+}
+
+function tickClock() {
+  $('clock').textContent = new Date().toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TZ });
+}
+
+function share() {
+  const r = state.now && state.now.reading;
+  const txt = r ? `Punta Umbría ahora: ${fmt1(r.wind_kt)} nudos, racha ${fmt1(r.gust_kt)}, ${cardinal(r.dir)}. ${location.origin}${location.pathname}`
+    : `Viento en Punta Umbría: ${location.origin}${location.pathname}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  buildTicks(); tickClock(); renderDay();
+  document.querySelectorAll('[data-detail]').forEach((el) => {
+    el.addEventListener('click', () => openDetail(el.dataset.detail));
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') openDetail(el.dataset.detail); });
+  });
+  $('share').addEventListener('click', share);
+  loadNow(); load24h(); loadOpenMeteo();
+  setInterval(loadNow, CONFIG.NOW_EVERY);
+  setInterval(load24h, CONFIG.CHART_EVERY);
+  setInterval(loadOpenMeteo, CONFIG.OPENMETEO_EVERY);
+  setInterval(tickClock, 15000);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+});
