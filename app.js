@@ -641,6 +641,16 @@ function twilightMs(date) {
 }
 
 // Cuatro esquinas de la brújula: tendencia, previsión a 3 h, marea y luz
+// Etiqueta onshore/offshore: en la fila de abajo, centrada en el hueco que dejan la marea y la luz.
+function placeShore() {
+  const box = document.querySelector('.shore-pos'), card = box && box.parentElement;
+  if (!box || !card) return;
+  const cr = card.getBoundingClientRect();
+  const l = $('c-tide').hidden ? 0 : $('c-tide').getBoundingClientRect().right - cr.left;
+  const r = $('c-light').hidden ? cr.width : $('c-light').getBoundingClientRect().left - cr.left;
+  box.style.left = `${(l + r) / 2}px`;
+}
+
 function renderCorners() {
   const set = (id, html) => { const el = $(id); el.hidden = !html; el.innerHTML = html || ''; };
   const now = Date.now();
@@ -687,6 +697,7 @@ function renderCorners() {
     light = `${state.light.day ? '☀️' : rise} ${d}`;
   }
   set('c-light', light);
+  placeShore();
 }
 
 function renderDay() {
@@ -1262,6 +1273,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) openDetail(el.dataset.detail); });
   });
   $('share').addEventListener('click', share);
+  window.addEventListener('resize', placeShore);
   // Tocar fuera de una ventana (en la zona oscura) la cierra.
   // Tocar los pares de caras abre una ventana con las caras grandes y la explicación.
   $('kite').addEventListener('click', (e) => { e.stopPropagation(); openActs(); });
