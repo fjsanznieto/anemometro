@@ -137,10 +137,21 @@ async function loadNow() {
   renderWind();
 }
 
+// Gráfica de 24 h: la primera vez (y cada 30 min, por si acaso) se pide entera; el resto de veces
+// solo los tramos nuevos desde el último punto, que es mucho menos.
+let full24At = 0;
 async function load24h() {
   try {
-    const d = await getJSON(`${CONFIG.API}/api/24h?step=5`);
-    state.points = d.points || [];
+    const last = state.points.length ? state.points[state.points.length - 1].t : null;
+    if (last === null || Date.now() - full24At > 30 * 60000 || Date.now() - last > 3 * 3600000) {
+      const d = await getJSON(`${CONFIG.API}/api/24h?step=5`);
+      state.points = d.points || [];
+      full24At = Date.now();
+    } else {
+      const d = await getJSON(`${CONFIG.API}/api/history?from=${last}&step=5`);
+      const from = Date.now() - 24 * 3600000;
+      state.points = state.points.filter((p) => p.t < last && p.t >= from).concat(d.points || []);
+    }
   } catch (e) { console.warn('Sin gráfica 24 h', e); }
   renderChart();
   renderWind();
@@ -1024,13 +1035,25 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   loadNow(); load24h(); loadOpenMeteo(); loadRecords(); loadSponsor();
   setInterval(loadRecords, 3600000);
-  setInterval(loadNow, CONFIG.NOW_EVERY);
-  setInterval(load24h, CONFIG.CHART_EVERY);
-  setInterval(loadOpenMeteo, CONFIG.OPENMETEO_EVERY);
+  // Con la web en segundo plano o la pantalla apagada no se pide nada; al volver, se pone al día.
+  const visible = (fn) => () => { if (!document.hidden) fn(); };
+  setInterval(visible(loadNow), CONFIG.NOW_EVERY);
+  setInterval(visible(load24h), CONFIG.CHART_EVERY);
+  setInterval(visible(loadOpenMeteo), CONFIG.OPENMETEO_EVERY);
+  let hiddenAt = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt === null) return;
+    const away = Date.now() - hiddenAt;
+    hiddenAt = null;
+    if (away > CONFIG.NOW_EVERY) loadNow();
+    if (away > CONFIG.CHART_EVERY) load24h();
+    if (away > CONFIG.OPENMETEO_EVERY) loadOpenMeteo();
+  });
   setInterval(tickClock, 15000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   checkNewVersion();
-  setInterval(checkNewVersion, CONFIG.VERSION_EVERY);
+  setInterval(visible(checkNewVersion), CONFIG.VERSION_EVERY);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewVersion(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) checkNewVersion(); }); // vuelta desde la caché del navegador
   window.addEventListener('focus', checkNewVersion);
