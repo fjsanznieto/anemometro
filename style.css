@@ -207,3 +207,5 @@ footer .small { font-size: .75rem; }
 /* Grupos de la franja del día: sol y nubes | lluvia | tiempo */
 .dayfoot .grp { display: inline-flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 99px; background: #0d1626; border: 1px solid var(--line); }
 #press-wrap.grp { gap: 5px; }
+
+.model-banner { background: rgba(167, 139, 250, .14); color: #c4b5fd; border-color: rgba(167, 139, 250, .5); }
