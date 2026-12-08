@@ -8,6 +8,7 @@
 param(
     [string]$Url = "https://punta-umbria-windts.javisanz-984.workers.dev/",
     [string]$PassKey = $env:STATION_PASSKEY,
+    [string]$Token = $env:INGEST_TOKEN,
     [int]$IntervalSeconds = 5,
     [switch]$Realistic = $true,
     [switch]$Storm = $false,
@@ -16,6 +17,9 @@ param(
 
 # Números siempre con punto decimal, como la estación real (Windows en español usaría coma).
 [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+
+# Dirección secreta: si hay token, se envía a <Url>/in/<token>
+if (-not [string]::IsNullOrWhiteSpace($Token)) { $Url = $Url.TrimEnd("/") + "/in/" + $Token }
 
 if ([string]::IsNullOrWhiteSpace($PassKey)) {
     Write-Host "Falta la PASSKEY: usa -PassKey <clave> o define `$env:STATION_PASSKEY" -ForegroundColor Red

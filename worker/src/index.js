@@ -7,6 +7,9 @@
 //
 // Guarda: lecturas brutas 48 h (tabla readings) y medias por minuto para siempre (tabla minutes).
 // Configuración: secreto STATION_PASSKEY, variable ALLOWED_ORIGINS, base de datos DB.
+// Seguridad opcional: secreto INGEST_TOKEN (la estación debe enviar a /in/<INGEST_TOKEN>),
+// secreto STATION_IPS (IPs separadas por comas desde las que se aceptan datos),
+// límites por IP READ_LIMITER e INGEST_LIMITER (wrangler.toml).
 
 const MPH_TO_KT = 0.868976;
 const INHG_TO_HPA = 33.8639;
@@ -15,18 +18,49 @@ const RAW_KEEP_MS = 48 * 3600 * 1000;
 const OFFLINE_AFTER_MS = 2 * 60 * 1000;
 const MAX_HISTORY_MS = 7 * 24 * 3600 * 1000;
 
+// Memoria corta en el propio servidor: muchas visitas seguidas no repiten la consulta a D1.
+const memo = new Map();
+async function cached(key, ttlMs, fn) {
+  const hit = memo.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value;
+  const value = await fn();
+  memo.set(key, { at: Date.now(), value });
+  if (memo.size > 50) memo.delete(memo.keys().next().value);
+  return value;
+}
+
+async function overLimit(limiter, key) {
+  if (!limiter) return false; // sin límite configurado (p. ej. en local)
+  try {
+    const { success } = await limiter.limit({ key });
+    return !success;
+  } catch {
+    return false;
+  }
+}
+
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
+    const ip = request.headers.get('CF-Connecting-IP') || 'local';
     try {
-      if (request.method === 'POST') return await ingest(request, env);
+      if (request.method === 'POST') {
+        if (await overLimit(env.INGEST_LIMITER, ip)) return new Response('Too Many Requests', { status: 429 });
+        return await ingest(request, env, ip);
+      }
 
       if (request.method === 'GET') {
         const { pathname, searchParams } = new URL(request.url);
-        if (pathname === '/api/now') return json(await getNow(env), cors);
-        if (pathname === '/api/24h') return json(await get24h(env, searchParams), cors, 30);
+        if (pathname.startsWith('/api/') && (await overLimit(env.READ_LIMITER, ip))) {
+          return json({ error: 'Demasiadas peticiones' }, cors, 0, 429);
+        }
+        if (pathname === '/api/now') return json(await cached('now', 2000, () => getNow(env)), cors);
+        if (pathname === '/api/24h') {
+          const step = searchParams.get('step') || '1';
+          return json(await cached(`24h:${step}`, 30000, () => get24h(env, searchParams)), cors, 30);
+        }
         if (pathname === '/api/history') return json(await getHistory(env, searchParams), cors, 60);
         if (pathname === '/') return json({ ok: true, endpoints: ['/api/now', '/api/24h', '/api/history'] }, cors);
         return json({ error: 'No encontrado' }, cors, 0, 404);
@@ -50,7 +84,20 @@ export default {
 // Recepción
 // ---------------------------------------------------------------------------
 
-async function ingest(request, env) {
+async function ingest(request, env, ip) {
+  // Cerrojo 1: dirección secreta (si INGEST_TOKEN está configurado).
+  if (env.INGEST_TOKEN && new URL(request.url).pathname.replace(/\/$/, '') !== `/in/${env.INGEST_TOKEN}`) {
+    return new Response('Not Found', { status: 404 });
+  }
+  // Cerrojo 2: solo desde IPs conocidas (si STATION_IPS está configurado).
+  if (env.STATION_IPS) {
+    const ips = env.STATION_IPS.split(',').map((x) => x.trim()).filter(Boolean);
+    if (!ips.includes(ip)) {
+      console.warn('Datos rechazados desde IP no permitida:', ip);
+      return new Response('Forbidden', { status: 403 });
+    }
+  }
+
   let form;
   try {
     form = Object.fromEntries((await request.formData()).entries());
@@ -83,6 +130,7 @@ async function ingest(request, env) {
     ).bind(r.ts, r.wind_kt, r.gust_kt, r.max_gust_kt, r.dir, r.temp_c, r.humidity, r.pressure_hpa, r.uv, r.solar_wm2, r.rain_rate_mm, r.rain_day_mm),
     minuteUpsert(env.DB, r),
   ]);
+  memo.delete('now');
 
   return new Response('OK', { status: 200 });
 }
