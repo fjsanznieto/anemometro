@@ -658,7 +658,8 @@ function renderCorners() {
   if (state.light) {
     const m = Math.max(0, Math.round(state.light.ms / 60000));
     const d = m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
-    light = `${state.light.day ? '☀️' : '🌅'} ${d}`;
+    const rise = '<svg class="sunicon rise" viewBox="0 0 32 28" aria-hidden="true"><path class="ray" d="M16 2v3M6.5 6.5l2 2M25.5 6.5l-2 2M3 14h3M26 14h3"/><path class="disc" d="M9 16.5a7 7 0 0 1 14 0z"/><path class="hz" d="M2 17.5h28"/><path class="arr" d="M16 27v-6.5M12.5 24l3.5-3.5 3.5 3.5"/></svg>';
+    light = `${state.light.day ? '☀️' : rise} ${d}`;
   }
   set('c-light', light);
 }
