@@ -27,14 +27,27 @@ const windColor = (kt) => (kt < 8 ? '#94a3b8' : kt < 12 ? '#60a5fa' : kt < 19 ? 
 
 // Valoración para kite en Punta Umbría. La playa mira al sur-suroeste:
 // viento del norte (de tierra, "offshore") te aleja de la orilla y es peligroso.
+// Orientación de la playa: hacia dónde mira (de dónde llega el viento de mar de frente). Punta Umbría mira al SSO.
+const BEACH_FACING = 200;
+// Viento respecto a la playa, según el ángulo entre su origen y la dirección a la que mira la playa.
+function shoreRelation(dir) {
+  if (dir === null || dir === undefined || Number.isNaN(dir)) return null;
+  const a = Math.abs((((dir - BEACH_FACING) % 360) + 540) % 360 - 180); // 0 = de frente desde el mar, 180 = desde tierra
+  if (a <= 30) return { k: 'on', t: 'Onshore', h: 'De frente desde el mar hacia la playa' };
+  if (a <= 67.5) return { k: 'sideon', t: 'Side-onshore', h: 'Del mar, en diagonal hacia la playa' };
+  if (a <= 112.5) return { k: 'side', t: 'Sideshore', h: 'Paralelo a la orilla' };
+  if (a <= 150) return { k: 'sideoff', t: 'Side-offshore', h: 'De tierra, en diagonal hacia el mar: cuidado' };
+  return { k: 'off', t: 'Offshore', h: 'De tierra hacia el mar: peligroso' };
+}
+
 const KITE = {
-  OFFSHORE_FROM: 290, OFFSHORE_TO: 70,   // sector de viento de tierra (grados, pasando por el norte)
   MIN: 8, GOOD_MIN: 13, GOOD_MAX: 24, STRONG_MAX: 31, // nudos
   GUSTY: 12,                              // racha - media que hace el viento muy irregular
 };
 function kiteRating(wind, gust, dir) {
   if (wind === null || wind === undefined) return { e: '·', t: '' };
-  const offshore = dir !== null && dir !== undefined && (dir >= KITE.OFFSHORE_FROM || dir <= KITE.OFFSHORE_TO);
+  const sr = shoreRelation(dir);
+  const offshore = sr !== null && (sr.k === 'off' || sr.k === 'sideoff'); // viento de tierra
   const g = gust ?? wind;
   if (wind > KITE.STRONG_MAX || g > KITE.STRONG_MAX + 7) return { e: '⛔', t: 'Peligroso: demasiado viento' };
   if (offshore && wind >= KITE.MIN) return { e: '⚠️', t: 'Viento de tierra: peligroso' };
@@ -174,6 +187,10 @@ function renderWind() {
     $('dirtxt').textContent = cardinal(dir);
     $('dirdeg').textContent = `${Math.round(dir)}°`;
   }
+  const sr = shoreRelation(dir);
+  $('shore').textContent = sr ? sr.t : '';
+  $('shore').className = sr ? `shore-tag ${sr.k}` : 'shore-tag';
+  $('shore').title = sr ? sr.h : '';
   const k = kiteRating(wind, gust, dir);
   $('kite-emoji').textContent = k.e;
   // Sin texto visible: la frase queda como ayuda al pasar el dedo o el ratón.
