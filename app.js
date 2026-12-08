@@ -1086,24 +1086,49 @@ function buildTicks() {
 // el satélite de fondo va a zoom 9 para que se vea nítido.
 const RADAR_Z = 7, RADAR_BASE_Z = 9, RADAR_VIEW = 256, RADAR_FRAMES = 6;
 let radarTimer = null, radarLoaded = 0;
-// Pestaña "AEMET": imagen del radar regional de AEMET (por nuestro servidor), si está disponible.
-let aemetRadarOk = null;
-async function setupAemetRadar() {
-  if (aemetRadarOk !== null) return;
-  aemetRadarOk = false;
-  try {
-    const r = await fetch(`${CONFIG.API}/api/aemet/radar`, { method: 'GET', cache: 'no-store' });
-    if (!r.ok) return;
-    $('radar-aemet-img').src = URL.createObjectURL(await r.blob());
-    $('radar-tabs').hidden = false; aemetRadarOk = true;
-  } catch { /* sin AEMET: solo el radar animado */ }
-}
+// Dos pestañas sobre el mismo mapa: radar de la última hora (RainViewer) y lluvia prevista por AEMET (HARMONIE-AROME).
+let radarMode = 'anim', harmLoaded = 0;
 function radarTab(which) {
-  const aemet = which === 'aemet';
-  $('radar-aemet').hidden = !aemet;
-  document.querySelector('#radar .radarbox').hidden = aemet;
-  $('radar-note').hidden = aemet;
+  radarMode = which;
   document.querySelectorAll('#radar-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === which));
+  $('radar-frames').style.display = which === 'anim' ? '' : 'none';
+  $('harm-frames').style.display = which === 'aemet' ? '' : 'none';
+  $('radar-src').textContent = which === 'aemet' ? t('harmSrc') : t('radarSrc');
+  $('radar-ext-wrap').hidden = which === 'aemet';
+  openRadar();
+}
+// Fotogramas de AEMET: imágenes de toda la Península en Web Mercator, colocadas sobre nuestro cuadro.
+async function loadHarmonie() {
+  if (Date.now() - harmLoaded < 20 * 60000 && $('harm-frames').childElementCount) return true;
+  try {
+    const h = await getJSON(`${CONFIG.API}/api/aemet/harmonie`, 15000);
+    if (!h.frames || !h.frames.length || !h.bounds) return false;
+    const R = 20037508.34, lr = (CONFIG.LAT * Math.PI) / 180;
+    const cx = (CONFIG.LON * R) / 180, cy = (Math.log(Math.tan(lr) + 1 / Math.cos(lr)) * R) / Math.PI;
+    const half = (RADAR_VIEW / 2) * ((2 * R) / (256 * 2 ** RADAR_Z)), k = RADAR_VIEW / (2 * half);
+    const [x0, y0, x1, y1] = h.bounds;
+    const x = (x0 - (cx - half)) * k, y = ((cy + half) - y1) * k, w = (x1 - x0) * k, hh = (y1 - y0) * k;
+    $('harm-frames').innerHTML = h.frames.map((f) => `<g data-t="${f.t}" visibility="hidden"><image href="${CONFIG.API}/api/aemet/harmonie/img/${encodeURIComponent(f.name)}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" preserveAspectRatio="none" opacity=".85"/></g>`).join('');
+    harmLoaded = Date.now();
+    return true;
+  } catch (e) { console.warn('Sin previsión de lluvia de AEMET', e); return false; }
+}
+// Anima los fotogramas de un grupo; "pausa" en el último (radar) o en el primero (previsión)
+function animate(group, hold) {
+  clearInterval(radarTimer);
+  const frames = [...group.children];
+  if (!frames.length) { $('radar-time').textContent = t('noData'); return; }
+  let i = hold, pause = 0;
+  const fmt = (ms) => (radarMode === 'aemet' ? `${hhmm(new Date(ms))} · ${t('forecastShort')}` : hhmm(new Date(ms)));
+  const show = () => {
+    frames.forEach((g, k) => g.setAttribute('visibility', k === i ? 'visible' : 'hidden'));
+    $('radar-time').textContent = fmt(Number(frames[i].dataset.t));
+  };
+  show();
+  radarTimer = setInterval(() => {
+    if (i === hold && pause++ < 3) return;
+    pause = 0; i = (i + 1) % frames.length; show();
+  }, 700);
 }
 
 // De noche (desde el fin del crepúsculo hasta el amanecer) no hay actividad posible:
@@ -1145,7 +1170,6 @@ function openActs() {
 
 async function openRadar() {
   clearInterval(radarTimer);
-  setupAemetRadar();
   const lr = (CONFIG.LAT * Math.PI) / 180;
   const worldPx = (z) => [((CONFIG.LON + 180) / 360) * 2 ** z * 256, ((1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2) * 2 ** z * 256];
   // Cuadrícula de teselas a zoom z que cubre el cuadro, en unidades del cuadro (px a zoom 7)
@@ -1164,28 +1188,21 @@ async function openRadar() {
     $('radar-credit').textContent = 'Natural Earth'; }
   if (!$('radar-base').childElementCount)
     $('radar-base').innerHTML = grid(RADAR_BASE_Z).map(([tx, ty, x, y, w]) => img(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${RADAR_BASE_Z}/${ty}/${tx}`, x, y, w)).join('');
+  if (radarMode === 'aemet') {
+    if (!(await loadHarmonie())) { $('radar-time').textContent = t('noData'); return; }
+    animate($('harm-frames'), 0);
+    return;
+  }
   // La lista de imágenes cambia cada 10 min: no la volvemos a pedir antes
   if (Date.now() - radarLoaded > 5 * 60000) {
     try {
       const m = await getJSON('https://api.rainviewer.com/public/weather-maps.json', 8000);
       const past = (m.radar && m.radar.past || []).slice(-RADAR_FRAMES);
-      $('radar-frames').innerHTML = past.map((f) => `<g data-t="${f.time}" visibility="hidden">${tiles.map(([tx, ty, x, y, w]) => img(`${m.host}${f.path}/256/${RADAR_Z}/${tx}/${ty}/2/1_1.png`, x, y, w, .85)).join('')}</g>`).join('');
+      $('radar-frames').innerHTML = past.map((f) => `<g data-t="${f.time * 1000}" visibility="hidden">${tiles.map(([tx, ty, x, y, w]) => img(`${m.host}${f.path}/256/${RADAR_Z}/${tx}/${ty}/2/1_1.png`, x, y, w, .85)).join('')}</g>`).join('');
       radarLoaded = Date.now();
     } catch { $('radar-time').textContent = t('noData'); return; }
   }
-  const frames = [...$('radar-frames').children];
-  if (!frames.length) { $('radar-time').textContent = t('noData'); return; }
-  let i = 0;
-  const show = () => {
-    frames.forEach((g, k) => g.setAttribute('visibility', k === i ? 'visible' : 'hidden'));
-    $('radar-time').textContent = hhmm(new Date(Number(frames[i].dataset.t) * 1000));
-  };
-  i = frames.length - 1; show();
-  let pause = 0;
-  radarTimer = setInterval(() => {
-    if (i === frames.length - 1 && pause++ < 3) return; // se para un poco en la imagen más reciente
-    pause = 0; i = (i + 1) % frames.length; show();
-  }, 700);
+  animate($('radar-frames'), $('radar-frames').childElementCount - 1);
 }
 
 function tickClock() {

@@ -89,6 +89,16 @@ export default {
           if (!env.AEMET_API_KEY) return json({ error: 'Sin clave AEMET' }, cors, 0, 404);
           return json(await cached('aemet:fc', 1800000, () => aemetForecast(env)), cors, 900);
         }
+        if (pathname === '/api/aemet/harmonie') {
+          return json(await cached('aemet:harm', 1200000, () => harmonieIndex()), cors, 600);
+        }
+        if (pathname.startsWith('/api/aemet/harmonie/img/')) {
+          const name = pathname.slice('/api/aemet/harmonie/img/'.length);
+          if (!HARM_NAME.test(name)) return json({ error: 'Nombre no válido' }, cors, 0, 400);
+          const r = await fetch(HARM + name, { headers: HARM_HEAD, cf: { cacheTtl: 3600, cacheEverything: true } });
+          if (!r.ok) return json({ error: 'No disponible' }, cors, 0, 404);
+          return new Response(r.body, { headers: { ...cors, 'Content-Type': r.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'public, max-age=3600' } });
+        }
         if (pathname === '/api/aemet/radar') {
           if (!env.AEMET_API_KEY) return json({ error: 'Sin clave AEMET' }, cors, 0, 404);
           const img = await cached('aemet:radar', 300000, () => aemetRadar(env));
@@ -454,6 +464,63 @@ async function aemetRadar(env) {
     } catch (err) { console.error('Radar AEMET', code, err && err.message); }
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Previsión de lluvia del modelo HARMONIE-AROME de AEMET (imágenes de su web, citando la fuente).
+// Lluvia en 1 hora, Península y Baleares, en Web Mercator (EPSG:3857). Pasadas 00, 06, 12 y 18 UTC.
+// ---------------------------------------------------------------------------
+const HARM = 'https://www.aemet.es/es/api-eltiempo/modelo-harmonie/imagen-modelo/61/PB/';
+const HARM_HEAD = { 'User-Agent': 'Mozilla/5.0 (compatible; viento-punta-umbria)' };
+const HARM_NAME = /^fc\d{10}\+\d{3}h00m_61_\d{1,2}-\d{1,2}_1HH_61_3857\.tif_color\.png$/;
+export const harmName = (run, L) => `fc${run}+${String(L).padStart(3, '0')}h00m_61_${L - 1}-${L}_1HH_61_3857.tif_color.png`;
+
+// Esquina y tamaño de píxel de un GeoTIFF (solo la cabecera): [minX, minY, maxX, maxY]
+export function geoTiffBounds(buf) {
+  const v = new DataView(buf);
+  const le = v.getUint16(0) === 0x4949;
+  if (v.getUint16(2, le) !== 42) throw new Error('No es un TIFF clásico');
+  const ifd = v.getUint32(4, le), n = v.getUint16(ifd, le);
+  const size = { 3: 2, 4: 4, 12: 8 };
+  const tags = {};
+  for (let k = 0; k < n; k++) {
+    const e = ifd + 2 + k * 12, tag = v.getUint16(e, le), type = v.getUint16(e + 2, le), count = v.getUint32(e + 4, le);
+    const bytes = (size[type] || 1) * count, off = bytes <= 4 ? e + 8 : v.getUint32(e + 8, le);
+    const read = (i) => (type === 3 ? v.getUint16(off + i * 2, le) : type === 4 ? v.getUint32(off + i * 4, le) : type === 12 ? v.getFloat64(off + i * 8, le) : null);
+    if ([256, 257, 33550, 33922].includes(tag)) tags[tag] = Array.from({ length: Math.min(count, 6) }, (_, i) => read(i));
+  }
+  const [w] = tags[256], [h] = tags[257], [sx, sy] = tags[33550], [i, j, , X, Y] = tags[33922];
+  const minX = X - i * sx, maxY = Y + j * sy;
+  return [minX, maxY - h * sy, minX + w * sx, maxY];
+}
+
+async function harmExists(name) {
+  const r = await fetch(HARM + name, { headers: HARM_HEAD, cf: { cacheTtl: 600, cacheEverything: true } });
+  const ok = r.ok && (r.headers.get('Content-Type') || '').startsWith('image');
+  if (r.body) r.body.cancel();
+  return ok;
+}
+
+let harmBounds = null;
+async function harmonieIndex() {
+  const H = 3600000, now = Date.now(), last = Math.floor(now / (6 * H)) * 6 * H;
+  for (let k = 0; k < 4; k++) {
+    const runMs = last - k * 6 * H, run = new Date(runMs).toISOString().slice(0, 13).replace(/\D/g, '');
+    const first = Math.max(1, Math.ceil((now - runMs) / H));
+    if (first > 47 || !(await harmExists(harmName(run, first)))) continue;
+    if (!harmBounds) {
+      const r = await fetch(HARM + harmName(run, first).replace('_color.png', ''), { headers: { ...HARM_HEAD, Range: 'bytes=0-65535' } });
+      const reader = r.body.getReader(); const parts = []; let got = 0;
+      while (got < 65536) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; }
+      reader.cancel();
+      const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+      harmBounds = geoTiffBounds(all.buffer);
+    }
+    const frames = [];
+    for (let L = first; L < Math.min(first + 12, 49); L++) frames.push({ t: runMs + L * H, name: harmName(run, L) });
+    return { run, bounds: harmBounds, frames, source: 'AEMET HARMONIE-AROME' };
+  }
+  return { run: null, frames: [] };
 }
 
 function corsHeaders(request, env) {
