@@ -64,11 +64,11 @@ function nowExtras() {
   const c = state.meteo && state.meteo.current;
   const air = r && r.temp_c !== null && r.temp_c !== undefined ? r.temp_c : c ? c.temperature_2m : null;
   const uv = r && r.uv !== null && r.uv !== undefined ? r.uv : c && c.uv_index !== undefined ? c.uv_index : null;
-  let rain = null, waveH = null;
+  let rain = null, waveH = null, waveP = null;
   rain = fcNow('precipitation_probability');
   let water = null;
-  if (state.marine && state.marine.hourly) { const h = state.marine.hourly, i = hourIndex(h.time); waveH = h.wave_height[i]; water = h.sea_surface_temperature ? h.sea_surface_temperature[i] : null; }
-  return { air, uv, rain, waveH, water, raining: !!(r && r.rain_rate_mm > 0) };
+  if (state.marine && state.marine.hourly) { const h = state.marine.hourly, i = hourIndex(h.time); waveH = h.wave_height[i]; waveP = h.wave_period ? h.wave_period[i] : null; water = h.sea_surface_temperature ? h.sea_surface_temperature[i] : null; }
+  return { air, uv, rain, waveH, waveP, water, raining: !!(r && r.rain_rate_mm > 0) };
 }
 function beachRating(wind, gust) {
   if (wind === null || wind === undefined) return { e: '·', t: '' };
@@ -94,7 +94,20 @@ function supRating(wind, gust, dir) {
   if (wind >= 5) return { e: '🙂', t: t('sOk') };
   return { e: '😀', t: t('sFlat') };
 }
-// En kite y SUP la temperatura solo cuenta si el viento está bien (si el viento es peligroso, manda el viento).
+// Surf: hacen falta olas (mejor con periodo largo) y viento flojo o de tierra, que las deja limpias.
+function surfRating(wind, gust, dir) {
+  const x = nowExtras();
+  if (x.waveH === null || x.waveH === undefined) return { e: '·', t: '' };
+  const sr = shoreRelation(dir);
+  const offshore = sr !== null && (sr.k === 'off' || sr.k === 'sideoff');
+  if (x.waveH < 0.4) return { e: '😴', t: t('uFlat') };
+  if (x.waveH >= 2.5) return { e: '😬', t: t('uBig') };
+  if (wind !== null && wind >= 20) return { e: '😣', t: t('uWindy') };
+  if (wind !== null && wind >= 8 && !offshore) return { e: '😐', t: t('uOnshore') };
+  if (x.waveH >= 0.8 && (x.waveP === null || x.waveP >= 7)) return { e: '😀', t: t('uGood') };
+  return { e: '🙂', t: t('uSmall') };
+}
+// En kite, surf y SUP la temperatura solo cuenta si el viento está bien (si el viento es peligroso, manda el viento).
 function withTemperature(r) {
   if (r.e !== '😀' && r.e !== '🙂') return r;
   const x = nowExtras();
@@ -105,12 +118,12 @@ function withTemperature(r) {
 // Elige la actividad para la que es buen momento ahora (las condiciones son casi excluyentes:
 // mucho viento = kite; poco viento y buen tiempo = playa; poco viento y agua tranquila = SUP).
 // Si no es buen momento para ninguna, enseña la cara del problema principal.
-const ACT_ICON = { kite: '🪁', beach: '🏖️', sup: '🏄' };
+const ACT_ICON = { kite: '🪁', surf: '🏄', sup: '🛶', beach: '🏖️' };
 function activityRating(wind, gust, dir) {
   if (wind === null || wind === undefined) return { e: '·', t: '', act: null, all: null };
-  const r = { kite: withTemperature(kiteRating(wind, gust, dir)), beach: beachRating(wind, gust), sup: withTemperature(supRating(wind, gust, dir)) };
+  const r = { kite: withTemperature(kiteRating(wind, gust, dir)), beach: beachRating(wind, gust), sup: withTemperature(supRating(wind, gust, dir)), surf: withTemperature(surfRating(wind, gust, dir)) };
   const ok = (a, faces) => faces.includes(r[a].e);
-  const order = [['kite', ['😀']], ['beach', ['😀', '😎']], ['sup', ['😀']], ['kite', ['🙂']], ['sup', ['🙂']]];
+  const order = [['kite', ['😀']], ['beach', ['😀', '😎']], ['surf', ['😀']], ['sup', ['😀']], ['kite', ['🙂']], ['surf', ['🙂']], ['sup', ['🙂']]];
   for (const [a, faces] of order) if (ok(a, faces)) return { e: ACT_ICON[a], t: r[a].t, act: a, all: r };
   // Ninguna: con viento manda el kite (fuerte, racheado, de tierra…); sin viento, la playa (lluvia, frío…)
   const a = wind >= KITE.MIN ? 'kite' : 'beach';
@@ -1064,7 +1077,7 @@ function radarTab(which) {
   document.querySelectorAll('#radar-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === which));
 }
 
-const ACT_GUIDE = { kite: 'gKite', beach: 'gBeach', sup: 'gSup' };
+const ACT_GUIDE = { kite: 'gKite', surf: 'gSurf', sup: 'gSup', beach: 'gBeach' };
 function openActs() {
   const all = state.acts && state.acts.all;
   $('acts-list').innerHTML = all ? Object.keys(ACT_ICON).map((a) => `<div class="actrow"><span class="big">${ACT_ICON[a]}${all[a].e}</span>
