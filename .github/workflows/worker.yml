@@ -72,13 +72,20 @@ jobs:
       - name: Mensaje de prueba por Telegram (solo al lanzarlo a mano)
         if: ${{ github.event_name == 'workflow_dispatch' && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}
         run: |
+          BOT=$(curl -sS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe" | sed -n 's/.*"username":"\([^"]*\)".*/\1/p')
+          echo "El token es del bot: @${BOT:-desconocido}"
+          CID=$(echo "$TELEGRAM_CHAT_ID" | tr -d '[:space:]')
+          case "$CID" in
+            ''|*[!0-9-]*) echo "::error::TELEGRAM_CHAT_ID solo debe tener números (sin comillas, letras ni @)." ;;
+          esac
+          if [ "$CID" = "${TELEGRAM_BOT_TOKEN%%:*}" ]; then echo "::error::TELEGRAM_CHAT_ID es el número del propio bot (el que va antes de los dos puntos del token). Pon el tuyo, el de @userinfobot."; fi
           RES=$(curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-            -d chat_id="$(echo "$TELEGRAM_CHAT_ID" | tr -d '[:space:]')" --data-urlencode text="✅ Avisos de la estación de Punta Umbría activados.")
+            -d chat_id="$CID" --data-urlencode text="✅ Avisos de la estación de Punta Umbría activados.")
           if echo "$RES" | grep -q '"ok":true'; then echo "Mensaje enviado"; exit 0; fi
           DESC=$(echo "$RES" | sed -n 's/.*"description":"\([^"]*\)".*/\1/p')
           echo "::error::Telegram dice: $DESC"
           case "$DESC" in
-            *"chat not found"*) echo "::error::Abre tu bot en Telegram y pulsa Iniciar (Start), y revisa que TELEGRAM_CHAT_ID sea tu número de @userinfobot." ;;
+            *"chat not found"*) echo "::error::Abre @${BOT} en Telegram y pulsa Iniciar (Start), y revisa que TELEGRAM_CHAT_ID sea tu número de @userinfobot." ;;
             *"Unauthorized"*|*"Not Found"*) echo "::error::El TELEGRAM_BOT_TOKEN no es válido: cópialo otra vez de @BotFather." ;;
             *"blocked"*) echo "::error::Has bloqueado al bot: desbloquéalo en Telegram." ;;
           esac
