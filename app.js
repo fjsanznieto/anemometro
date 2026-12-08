@@ -620,14 +620,14 @@ function twilightMs(date) {
 function renderCorners() {
   const set = (id, html) => { const el = $(id); el.hidden = !html; el.innerHTML = html || ''; };
   const now = Date.now();
-  // Tendencia: media de los últimos 10 min frente a la de hace 30-40 min (solo con datos reales)
+  // Tendencia: media de los últimos 10 min frente a la de hace 60-70 min (solo con datos reales)
   let trend = null;
   const st = state.now;
   if (st && st.online && state.points.length) {
     const ts = (p) => new Date(p.t).getTime();
     const L = ts(state.points[state.points.length - 1]);
     const avg = (a, b) => { const v = state.points.filter((p) => ts(p) > L - a && ts(p) <= L - b).map((p) => p.wind_kt); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
-    const a = avg(10 * 60000, 0), b = avg(40 * 60000, 30 * 60000);
+    const a = avg(10 * 60000, 0), b = avg(70 * 60000, 60 * 60000); // ahora frente a hace una hora
     if (now - L < 15 * 60000 && a !== null && b !== null) {
       const d = Math.round(a - b);
       trend = d >= 2 ? `📈 <span class="up">+${d}</span>` : d <= -2 ? `📉 <span class="down">${d}</span>` : '➖ <span class="flat">=</span>';
