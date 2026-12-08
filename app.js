@@ -581,6 +581,23 @@ const dirStripPlugin = {
   },
 };
 
+// Altura en píxeles de la línea ya dibujada (curva suavizada de Chart.js) en una x de píxel.
+function tideCurveY(chart) {
+  const els = chart.getDatasetMeta(0).data;
+  return (x) => {
+    for (let i = 0; i < els.length - 1; i++) {
+      const p = els[i], q = els[i + 1];
+      if (x < p.x || x > q.x) continue;
+      const c1x = p.cp2x ?? p.x, c1y = p.cp2y ?? p.y, c2x = q.cp1x ?? q.x, c2y = q.cp1y ?? q.y;
+      const bz = (t, a, b, c, d) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; };
+      let lo = 0, hi = 1;
+      for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (bz(m, p.x, c1x, c2x, q.x) < x) lo = m; else hi = m; }
+      return bz((lo + hi) / 2, p.y, c1y, c2y, q.y);
+    }
+    return null;
+  };
+}
+
 // Marca de "ahora" en la gráfica de marea: línea, punto en el nivel actual, flecha hacia donde va
 // y etiquetas de pleamar (P) y bajamar (B).
 const nowMarkPlugin = {
@@ -602,17 +619,26 @@ const nowMarkPlugin = {
     // Línea vertical de ahora
     ctx.strokeStyle = 'rgba(250,204,21,.7)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(px, area.top); ctx.lineTo(px, area.bottom); ctx.stroke(); ctx.setLineDash([]);
-    // Flecha siguiendo la curva (hacia la siguiente hora)
-    const nx = sx.getPixelForValue(o.x + 3600000), ny = sy.getPixelForValue(o.yNext);
-    // Pendiente de la curva, con el sentido (sube/baja) que marca la próxima pleamar o bajamar.
-    const tilt = Math.max(Math.abs(Math.atan2(ny - py, nx - px)), 0.35);
-    const ang = o.up ? -tilt : tilt;
-    ctx.translate(px, py); ctx.rotate(ang);
+    // Flecha montada sobre la línea de la marea: tramo amarillo desde ahora hasta 90 min después,
+    // calculado sobre la misma curva que dibuja la gráfica, con la punta hacia donde va.
+    const curveY = tideCurveY(chart);
+    const yAt = (x) => { const v = curveY(x); return v === null ? py : v; };
+    const x0 = px, x1 = Math.min(sx.getPixelForValue(o.x + 90 * 60000), area.right);
+    const pts = [];
+    for (let x = x0; x <= x1; x += 1.5) pts.push([x, yAt(x)]);
+    if (pts.length < 4) pts.push([x1, yAt(x1)]);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const path = () => { ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); };
+    ctx.strokeStyle = '#0b1220'; ctx.lineWidth = 9; path(); ctx.stroke();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 5; path(); ctx.stroke();
+    const [ex, ey] = pts[pts.length - 1], [bx, by] = pts[Math.max(0, pts.length - 5)];
+    const ang = Math.atan2(ey - by, ex - bx);
+    ctx.translate(ex, ey); ctx.rotate(ang);
     ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#0b1220'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(12, -8); ctx.lineTo(12, -3); ctx.lineTo(0, -3); ctx.lineTo(0, 3); ctx.lineTo(12, 3); ctx.lineTo(12, 8); ctx.closePath();
-    ctx.stroke(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-4, -9); ctx.lineTo(-4, 9); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.setTransform(chart.currentDevicePixelRatio, 0, 0, chart.currentDevicePixelRatio, 0, 0);
-    ctx.beginPath(); ctx.arc(px, py, 6, 0, 2 * Math.PI); ctx.fillStyle = '#facc15'; ctx.fill(); ctx.stroke();
+    const cy = yAt(px);
+    ctx.beginPath(); ctx.arc(px, cy, 6, 0, 2 * Math.PI); ctx.fillStyle = '#facc15'; ctx.fill(); ctx.stroke();
     // Texto arriba
     ctx.font = '800 12px system-ui, sans-serif'; ctx.fillStyle = '#facc15';
     ctx.textAlign = px > area.right - 90 ? 'right' : px < area.left + 90 ? 'left' : 'center';
