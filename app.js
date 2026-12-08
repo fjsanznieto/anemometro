@@ -702,7 +702,7 @@ function renderWaves() {
   const d = h.wave_direction[i];
   if (d !== null) {
     $('wave-d').textContent = `${cardinal(d)} ${Math.round(d)}°`;
-    $('wave-arrow').style.transform = `rotate(${d + 180}deg)`;
+    $('wave-arrow').style.transform = `rotate(${d}deg)`; // en el borde, del lado de donde vienen, apuntando hacia dentro
   }
 }
 
