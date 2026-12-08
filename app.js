@@ -212,11 +212,11 @@ function todayPoints() {
   return state.points.filter((p) => new Date(p.t).toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ }) === today);
 }
 
-// Mapa de calor sobre el anillo: 16 sectores con las últimas 2 h.
+// Mapa de calor sobre el anillo: 16 sectores con la última hora.
 // Opacidad = cuánto tiempo ha soplado de ese sector; color = fuerza media en ese sector.
 function renderDirRange() {
   const g = $('dir-heat');
-  const pts = state.points.filter((p) => p.t > Date.now() - 2 * 3600000);
+  const pts = state.points.filter((p) => p.t > Date.now() - 3600000);
   g.querySelectorAll('path').forEach((el) => el.remove());
   if (!pts.length) return;
   const n = new Array(16).fill(0), sum = new Array(16).fill(0);
