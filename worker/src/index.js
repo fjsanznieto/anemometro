@@ -504,7 +504,7 @@ async function telegram(env, text) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
   const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text }),
+    body: JSON.stringify({ chat_id: String(env.TELEGRAM_CHAT_ID).trim(), text }),
   });
   if (!res.ok) console.error('Telegram:', res.status, await res.text());
   return res.ok;
