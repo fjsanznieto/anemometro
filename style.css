@@ -73,7 +73,8 @@ a { color: var(--wind); }
 .tidebox .vals { display: flex; flex-direction: column; justify-content: space-between; }
 .tidebox .hl span { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .9rem; }
 .tidebox .now b { font-size: 1.2rem; }
-#tide-trend { color: var(--wind); font-weight: 800; }
+#tide-trend { color: var(--wind); font-weight: 800; white-space: nowrap; }
+.tide-arrow { font-size: 1.6em; line-height: 0; vertical-align: -0.12em; }
 
 /* Día */
 .day { grid-area: day; }
