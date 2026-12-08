@@ -617,6 +617,8 @@ function renderDay() {
   $('day-light').style.left = pct(rise);
   $('day-light').style.width = `${((set - rise) / 864000)}%`;
   $('day-now').style.left = pct(new Date());
+  $('ds-rise').style.left = pct(rise); $('ds-rise').textContent = hhmm(rise);
+  $('ds-set').style.left = pct(set); $('ds-set').textContent = hhmm(set);
   const hi = hourIndex(state.meteo.hourly.time);
   $('clouds').textContent = `${fmt0(state.meteo.hourly.cloud_cover[hi])}%`;
   $('rainprob').textContent = `${fmt0(state.meteo.hourly.precipitation_probability[hi])}%`;
