@@ -1,0 +1,36 @@
+name: Mar (Copernicus)
+
+# Cada día trae la previsión del mar de Copernicus Marine (olas, agua, marea) y la guarda en D1.
+on:
+  schedule:
+    - cron: '23 5 * * *'   # ~06:23-07:23 en Madrid (el modelo IBI sale de madrugada)
+    - cron: '23 17 * * *'  # segunda pasada por si la primera falla
+  workflow_dispatch:
+
+jobs:
+  mar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUS_USER }}
+      COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUS_PASS }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Instalar Copernicus Marine
+        run: pip install --quiet copernicusmarine
+      - name: Descargar la previsión del mar
+        run: |
+          if [ -z "$COPERNICUSMARINE_SERVICE_USERNAME" ]; then echo "::error::Faltan los secretos COPERNICUS_USER y COPERNICUS_PASS"; exit 1; fi
+          python tools/copernicus.py "$RUNNER_TEMP/copernicus.sql"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Guardar en la base de datos
+        working-directory: worker
+        run: |
+          npm install --no-audit --no-fund --silent
+          npx wrangler d1 migrations apply viento --remote
+          npx wrangler d1 execute viento --remote --file "$RUNNER_TEMP/copernicus.sql"

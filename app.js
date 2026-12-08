@@ -268,9 +268,10 @@ async function loadOpenMeteo() {
       '&daily=sunrise,sunset,daylight_duration', 12000);
   } catch (e) { console.warn('Open-Meteo previsión', e); }
   try {
-    state.marine = await getJSON(`https://marine-api.open-meteo.com/v1/marine?${base}&forecast_days=2` +
+    state.omMarine = await getJSON(`https://marine-api.open-meteo.com/v1/marine?${base}&forecast_days=2` +
       '&hourly=sea_level_height_msl,sea_surface_temperature,wave_height,wave_direction,wave_period', 12000);
   } catch (e) { console.warn('Open-Meteo marina', e); }
+  mergeMarine();
   renderWind(); renderTemp(); renderTide(); renderDay(); renderWaves();
 }
 
@@ -903,6 +904,24 @@ function fcNow(key) {
   for (const p of s) if (p.x <= now) v = p.y;
   return v;
 }
+// Mar: Copernicus Marine (tarea diaria, por nuestro servidor) y, donde falte, Open-Meteo.
+const MARINE_KEYS = ['sea_level_height_msl', 'sea_surface_temperature', 'wave_height', 'wave_direction', 'wave_period'];
+function mergeMarine() {
+  const cop = state.cop, om = state.omMarine && state.omMarine.hourly;
+  if (!cop || !cop.time || !cop.time.length) { state.marine = state.omMarine || null; return; }
+  const idx = {};
+  if (om) om.time.forEach((tm, i) => { idx[tm] = i; });
+  const hourly = { time: cop.time };
+  for (const k of MARINE_KEYS)
+    hourly[k] = cop.time.map((tm, i) => (cop[k] && cop[k][i] !== null && cop[k][i] !== undefined ? cop[k][i] : om && om[k] && idx[tm] !== undefined ? om[k][idx[tm]] : null));
+  state.marine = { hourly };
+}
+async function loadCopernicus() {
+  try { state.cop = await getJSON(`${CONFIG.API}/api/marine`, 10000); }
+  catch (e) { console.warn('Sin datos de Copernicus (se usa Open-Meteo)', e); return; }
+  mergeMarine(); renderTemp(); renderTide(); renderWaves(); renderWind(); applyStaticTexts();
+}
+
 async function loadAemet() {
   try { state.aemet = await getJSON(`${CONFIG.API}/api/aemet/forecast`, 10000); renderWind(); renderDay(); applyStaticTexts(); }
   catch (e) { console.warn('Sin previsión AEMET (se usa Open-Meteo)', e); }
@@ -1226,7 +1245,7 @@ document.addEventListener('DOMContentLoaded', () => {
     openRadar();
   });
   $('radar').addEventListener('close', () => clearInterval(radarTimer));
-  loadNow(); load24h(); loadOpenMeteo(); loadAemet(); loadRecords(); loadSponsor();
+  loadNow(); load24h(); loadOpenMeteo(); loadAemet(); loadCopernicus(); loadRecords(); loadSponsor();
   setInterval(loadRecords, 3600000);
   // Con la web en segundo plano o la pantalla apagada no se pide nada; al volver, se pone al día.
   const visible = (fn) => () => { if (!document.hidden) fn(); };
@@ -1234,6 +1253,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(visible(load24h), CONFIG.CHART_EVERY);
   setInterval(visible(loadOpenMeteo), CONFIG.OPENMETEO_EVERY);
   setInterval(visible(loadAemet), 30 * 60000);
+  setInterval(visible(loadCopernicus), 60 * 60000);
   let hiddenAt = null;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
