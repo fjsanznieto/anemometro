@@ -43,16 +43,17 @@
         <g id="ticks"></g>
         <g id="dir-heat"><title data-i18n="heatTitle">Mapa de calor de la última hora: cuanto más intenso, más tiempo ha soplado de ahí; el color es la fuerza media</title></g>
         <g id="arrow"><path d="M0,-58 L11,-76 L4,-76 L4,-94 L-4,-94 L-4,-76 L-11,-76 Z"/></g>
+        <g id="dir-label" class="dir-label" visibility="hidden"><text id="dl-card" y="-2"></text><text id="dl-deg" y="9"></text></g>
         <text y="-100" class="card-n">N</text><text x="104" y="4" class="card-n">E</text>
         <text y="108" class="card-n">S</text><text id="compass-w" x="-104" y="4" class="card-n">O</text>
       </svg>
       <div class="wind-center">
-        <div class="kt"><b id="wind">--</b><small data-i18n="knots">nudos</small></div>
+        <div class="kt"><b id="wind">--</b><small><span data-i18n="knots">nudos</span> <span class="kn">(kn)</span></small></div>
         <div class="sub"><span data-i18n="gust">racha</span> <b id="gust">--</b> · <span data-i18n="max">máx</span> <b id="maxgust">--</b></div>
-        <div class="sub"><b id="dirtxt">--</b> <span id="dirdeg"></span></div>
-        <div class="sub"><span id="shore" class="shore-tag"></span></div>
+        <div class="sub" hidden><b id="dirtxt">--</b> <span id="dirdeg"></span></div>
       </div>
       <div id="kite" class="kite" data-i18n-title="kiteTitle" title="Condiciones para kite"><span id="kite-emoji">·</span><span id="acts" class="acts"></span></div>
+      <div class="shore-pos"><span id="shore" class="shore-tag"></span></div>
       <!-- Resumen rápido en las esquinas -->
       <span id="c-trend" class="corner tl" data-i18n-title="cTrend" hidden></span>
       <span id="c-fc" class="corner tr" data-i18n-title="cFc" hidden></span>
