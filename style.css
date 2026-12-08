@@ -254,7 +254,7 @@ footer .small { font-size: .75rem; }
 .supicon { width: 1.15em; height: 1.15em; vertical-align: -0.18em; }
 .kt .kn { text-transform: none; }
 .shore-pos { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); line-height: 1; height: clamp(1.15rem, 5vw, 1.4rem); display: flex; align-items: center; }
-.shore-pos .shore-tag { font-size: .66rem; padding: 3px 6px; }
-.wind { padding-bottom: 40px !important; }
+.shore-pos .shore-tag { font-size: .78rem; padding: 4px 8px; }
+.wind { padding-bottom: 58px !important; }
 #arrow-txt { fill: #0b1220; font-size: 6.6px; font-weight: 800; text-anchor: middle; letter-spacing: -.1px; }
 @media (max-width: 380px) { .shore-pos .shore-tag { font-size: .58rem; padding: 2px 5px; } .corner.bl, .corner.br { font-size: 1.05rem; } }
