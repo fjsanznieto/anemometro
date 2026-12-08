@@ -647,7 +647,8 @@ function renderCorners() {
     const a = avg(10 * 60000, 0), b = avg(70 * 60000, 60 * 60000); // ahora frente a hace una hora
     if (now - L < 15 * 60000 && a !== null && b !== null) {
       const d = Math.round(a - b);
-      trend = d >= 2 ? `📈 <span class="up">+${d}</span>` : d <= -2 ? `📉 <span class="down">${d}</span>` : '➖ <span class="flat">=</span>';
+      const h1 = '<sup class="in1h">-1h</sup>';
+      trend = d >= 2 ? `📈${h1} <span class="up">+${d}</span> <small class="cu">kn</small>` : d <= -2 ? `📉${h1} <span class="down">${d}</span> <small class="cu">kn</small>` : `➖${h1} <span class="flat">=</span>`;
     }
   }
   set('c-trend', trend);
