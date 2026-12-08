@@ -68,8 +68,9 @@ function nowExtras() {
   const uv = r && r.uv !== null && r.uv !== undefined ? r.uv : c && c.uv_index !== undefined ? c.uv_index : null;
   let rain = null, waveH = null;
   if (state.meteo && state.meteo.hourly) { const h = state.meteo.hourly; rain = h.precipitation_probability[hourIndex(h.time)]; }
-  if (state.marine && state.marine.hourly) { const h = state.marine.hourly; waveH = h.wave_height[hourIndex(h.time)]; }
-  return { air, uv, rain, waveH, raining: !!(r && r.rain_rate_mm > 0) };
+  let water = null;
+  if (state.marine && state.marine.hourly) { const h = state.marine.hourly, i = hourIndex(h.time); waveH = h.wave_height[i]; water = h.sea_surface_temperature ? h.sea_surface_temperature[i] : null; }
+  return { air, uv, rain, waveH, water, raining: !!(r && r.rain_rate_mm > 0) };
 }
 function beachRating(wind, gust) {
   if (wind === null || wind === undefined) return { e: '·', t: '' };
@@ -77,6 +78,8 @@ function beachRating(wind, gust) {
   if (x.raining || (x.rain !== null && x.rain >= 60)) return { e: '🌧️', t: t('bRain') };
   if (wind >= 20 || g >= 28) return { e: '😣', t: t('bWindy') };
   if (wind >= 12) return { e: '😐', t: t('bBreezy') };
+  if (x.air !== null && x.air >= 35) return { e: '🥵', t: t('tHot') };
+  if (x.air !== null && x.air < 12) return { e: '🥶', t: t('tCold') };
   if (x.air !== null && x.air < 18) return { e: '🧥', t: t('bCool') };
   if (x.uv !== null && x.uv >= 8) return { e: '😎', t: t('bUv') };
   return { e: '😀', t: t('bGood') };
@@ -93,10 +96,18 @@ function supRating(wind, gust, dir) {
   if (wind >= 5) return { e: '🙂', t: t('sOk') };
   return { e: '😀', t: t('sFlat') };
 }
+// En kite y SUP la temperatura solo cuenta si el viento está bien (si el viento es peligroso, manda el viento).
+function withTemperature(r) {
+  if (r.e !== '😀' && r.e !== '🙂') return r;
+  const x = nowExtras();
+  if (x.water !== null && x.water !== undefined && x.water < 15) return { e: '🥶', t: t('tColdWater') };
+  if (x.air !== null && x.air >= 35) return { e: '🥵', t: t('tHot') };
+  return r;
+}
 function activityRating(wind, gust, dir) {
   if (activity === 'beach') return beachRating(wind, gust);
-  if (activity === 'sup') return supRating(wind, gust, dir);
-  return kiteRating(wind, gust, dir);
+  if (activity === 'sup') return withTemperature(supRating(wind, gust, dir));
+  return withTemperature(kiteRating(wind, gust, dir));
 }
 function setActivity(a) {
   activity = a;
