@@ -14,14 +14,12 @@ const apiParam = new URLSearchParams(location.search).get('api');
 if (apiParam) CONFIG.API = apiParam.replace(/\/$/, '');
 
 const $ = (id) => document.getElementById(id);
-const fmt1 = (v) => (v === null || v === undefined || Number.isNaN(v) ? '--' : (Math.round(v * 10) / 10).toLocaleString('es-ES'));
+const fmt1 = (v) => (v === null || v === undefined || Number.isNaN(v) ? '--' : (Math.round(v * 10) / 10).toLocaleString(LOCALE()));
 const fmt0 = (v) => (v === null || v === undefined || Number.isNaN(v) ? '--' : Math.round(v).toString());
-const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TZ });
-const SECTORS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
-const cardinal = (deg) => SECTORS[Math.round(deg / 22.5) % 16];
+const hhmm = (d) => d.toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TZ });
+const cardinal = (deg) => t('sectors')[Math.round(deg / 22.5) % 16];
 
 const BEAUFORT = [1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64];
-const BEAUFORT_TXT = ['Calma', 'Ventolina', 'Flojito', 'Flojo', 'Bonancible', 'Fresquito', 'Fresco', 'Frescachón', 'Temporal', 'Temporal fuerte', 'Temporal duro', 'Temporal muy duro', 'Huracán'];
 const beaufort = (kt) => { let b = 0; while (b < BEAUFORT.length && kt >= BEAUFORT[b]) b++; return b; };
 const windColor = (kt) => (kt < 8 ? '#94a3b8' : kt < 12 ? '#60a5fa' : kt < 19 ? '#22c55e' : kt < 25 ? '#eab308' : kt < 32 ? '#f97316' : '#ef4444');
 
@@ -33,11 +31,11 @@ const BEACH_FACING = 200;
 function shoreRelation(dir) {
   if (dir === null || dir === undefined || Number.isNaN(dir)) return null;
   const a = Math.abs((((dir - BEACH_FACING) % 360) + 540) % 360 - 180); // 0 = de frente desde el mar, 180 = desde tierra
-  if (a <= 30) return { k: 'on', t: 'Onshore', h: 'De frente desde el mar hacia la playa' };
-  if (a <= 67.5) return { k: 'sideon', t: 'Side-onshore', h: 'Del mar, en diagonal hacia la playa' };
-  if (a <= 112.5) return { k: 'side', t: 'Sideshore', h: 'Paralelo a la orilla' };
-  if (a <= 150) return { k: 'sideoff', t: 'Side-offshore', h: 'De tierra, en diagonal hacia el mar: cuidado' };
-  return { k: 'off', t: 'Offshore', h: 'De tierra hacia el mar: peligroso' };
+  if (a <= 30) return { k: 'on', t: 'Onshore', h: t('shoreOn') };
+  if (a <= 67.5) return { k: 'sideon', t: 'Side-onshore', h: t('shoreSideOn') };
+  if (a <= 112.5) return { k: 'side', t: 'Sideshore', h: t('shoreSide') };
+  if (a <= 150) return { k: 'sideoff', t: 'Side-offshore', h: t('shoreSideOff') };
+  return { k: 'off', t: 'Offshore', h: t('shoreOff') };
 }
 
 const KITE = {
@@ -49,13 +47,13 @@ function kiteRating(wind, gust, dir) {
   const sr = shoreRelation(dir);
   const offshore = sr !== null && (sr.k === 'off' || sr.k === 'sideoff'); // viento de tierra
   const g = gust ?? wind;
-  if (wind > KITE.STRONG_MAX || g > KITE.STRONG_MAX + 7) return { e: '⛔', t: 'Peligroso: demasiado viento' };
-  if (offshore && wind >= KITE.MIN) return { e: '⚠️', t: 'Viento de tierra: peligroso' };
-  if (wind < KITE.MIN) return { e: '😴', t: 'Poco viento' };
-  if (g - wind > KITE.GUSTY) return { e: '😟', t: 'Muy racheado' };
-  if (wind < KITE.GOOD_MIN) return { e: '🙂', t: 'Justo: cometa grande o foil' };
-  if (wind <= KITE.GOOD_MAX) return { e: '😀', t: '¡Buenas condiciones!' };
-  return { e: '😬', t: 'Fuerte: solo expertos' };
+  if (wind > KITE.STRONG_MAX || g > KITE.STRONG_MAX + 7) return { e: '⛔', t: t('kTooStrong') };
+  if (offshore && wind >= KITE.MIN) return { e: '⚠️', t: t('kOffshore') };
+  if (wind < KITE.MIN) return { e: '😴', t: t('kLight') };
+  if (g - wind > KITE.GUSTY) return { e: '😟', t: t('kGusty') };
+  if (wind < KITE.GOOD_MIN) return { e: '🙂', t: t('kMarginal') };
+  if (wind <= KITE.GOOD_MAX) return { e: '😀', t: t('kGood') };
+  return { e: '😬', t: t('kStrong') };
 }
 
 const state = { now: null, points: [], meteo: null, marine: null, chart: null, detailChart: null };
@@ -91,7 +89,7 @@ async function load24h() {
 
 // Versión nueva de la web: compara los ficheros de la web con los que se cargaron al abrirla.
 // Si alguno ha cambiado (se ha publicado un cambio), recarga la página sola.
-const WEB_FILES = ['index.html', 'app.js', 'style.css'];
+const WEB_FILES = ['index.html', 'app.js', 'i18n.js', 'style.css'];
 let webFingerprint = null;
 async function checkNewVersion() {
   try {
@@ -159,15 +157,15 @@ function renderWind() {
   const reliable = !(st && st.quality && st.quality.reliable === false);
   if (st && st.reading && st.online && reliable) {
     ({ wind_kt: wind, gust_kt: gust, max_gust_kt: maxg, dir } = st.reading);
-    setStatus('live', `${st.test ? 'PRUEBA' : 'En vivo'} · ${hhmm(new Date(st.reading.ts))}`);
+    setStatus('live', `${st.test ? t('test') : t('live')} · ${hhmm(new Date(st.reading.ts))}`);
   } else if (state.meteo && state.meteo.current) {
     const c = state.meteo.current;
     wind = c.wind_speed_10m; gust = c.wind_gusts_10m; dir = c.wind_direction_10m; maxg = null; model = true;
-    const ago = st && st.reading && st.online && !reliable ? ' · estación en revisión'
-      : st && st.reading ? ` · estación sin datos desde ${hhmm(new Date(st.reading.ts))}` : '';
-    setStatus('model', `Modelo${ago}`);
+    const ago = st && st.reading && st.online && !reliable ? ` · ${t('stationReview')}`
+      : st && st.reading ? ` · ${t('stationNoData', { t: hhmm(new Date(st.reading.ts)) })}` : '';
+    setStatus('model', `${t('model')}${ago}`);
   } else {
-    setStatus(st ? 'off' : 'wait', st ? 'Sin datos' : 'Conectando…');
+    setStatus(st ? 'off' : 'wait', st ? t('noData') : t('connecting'));
   }
   if (maxg === null && state.points.length) maxg = Math.max(...todayPoints().map((p) => p.gust_kt));
 
@@ -194,17 +192,17 @@ function renderWind() {
   const k = kiteRating(wind, gust, dir);
   $('kite-emoji').textContent = k.e;
   // Sin texto visible: la frase queda como ayuda al pasar el dedo o el ratón.
-  $('kite').title = k.t + (model && k.t ? ' (modelo)' : '');
+  $('kite').title = k.t + (model && k.t ? ` (${t('modelLower')})` : '');
   $('kite').setAttribute('aria-label', $('kite').title);
   if (wind !== undefined && wind !== null) {
     const b = beaufort(wind);
-    $('beaufort').textContent = `${b} Beaufort · ${BEAUFORT_TXT[b]}${model ? ' · modelo' : ''}`;
+    $('beaufort').textContent = `${b} Beaufort · ${t('beaufort')[b]}${model ? ` · ${t('modelLower')}` : ''}`;
   }
   $('test-banner').hidden = !(st && st.online && st.test);
   renderDirRange();
   if (st && st.reading && st.online) renderTemp();
   const warn = st && st.quality && st.quality.issues && st.quality.issues.includes('racha_menor_que_media');
-  $('gust').title = warn ? 'Dato a revisar: la racha es menor que la media' : '';
+  $('gust').title = warn ? t('gustWarn') : '';
 }
 
 function todayPoints() {
@@ -272,10 +270,10 @@ function renderTemp() {
   $('t-ticks').innerHTML = ticks.join('');
   // Marcas: hoy (color) y récords (gris, discontinuo). Si hoy iguala o bate el récord, se marca solo una vez.
   const marks = [
-    ['t-max', tMax, `hoy ${fmt1(tMax)}°`],
-    ['t-min', tMin, `hoy ${fmt1(tMin)}°`],
-    ['t-rmax', rMax !== null && (tMax === null || rMax > tMax) ? rMax : null, `réc. ${fmt1(rMax)}°`],
-    ['t-rmin', rMin !== null && (tMin === null || rMin < tMin) ? rMin : null, `réc. ${fmt1(rMin)}°`],
+    ['t-max', tMax, `${t('today')} ${fmt1(tMax)}°`],
+    ['t-min', tMin, `${t('today')} ${fmt1(tMin)}°`],
+    ['t-rmax', rMax !== null && (tMax === null || rMax > tMax) ? rMax : null, `${t('rec')} ${fmt1(rMax)}°`],
+    ['t-rmin', rMin !== null && (tMin === null || rMin < tMin) ? rMin : null, `${t('rec')} ${fmt1(rMin)}°`],
   ];
   if (tMax !== null && rMax !== null && tMax >= rMax) marks[0][2] += ' ★';
   if (tMin !== null && rMin !== null && tMin <= rMin) marks[1][2] += ' ★';
@@ -330,7 +328,7 @@ function renderTide() {
   const min = Math.min(...day), max = Math.max(...day);
   $('tide-fill').style.height = `${max > min ? Math.round(((now - min) / (max - min)) * 100) : 50}%`;
   $('tide-now').textContent = `${fmt1(now)} m`;
-  $('tide-trend').textContent = lv[i + 1] > now ? '↑ sube' : '↓ baja';
+  $('tide-trend').textContent = lv[i + 1] > now ? t('rising') : t('falling');
   const lbl = (e) => (e ? `${hhmm(e.t)} · ${fmt1(e.h)} m` : '--');
   $('tide-next-high').textContent = lbl(nextHigh);
   $('tide-next-low').textContent = lbl(nextLow);
@@ -358,10 +356,10 @@ function renderDay() {
   const now = new Date();
   const nextRise = now < rise ? rise : d.sunrise[1] ? localToDate(d.sunrise[1]) : null;
   let txt;
-  if (now >= rise && now < set) txt = `quedan <b>${dur(set - now)}</b> de luz`;
-  else txt = nextRise ? `amanece en <b>${dur(nextRise - now)}</b>` : 'de noche';
+  if (now >= rise && now < set) txt = t('daylightLeft', { d: dur(set - now) });
+  else txt = nextRise ? t('sunriseIn', { d: dur(nextRise - now) }) : t('night');
   $('daylight').innerHTML = txt;
-  $('daylight').title = `${dur(d.daylight_duration[0] * 1000)} de luz en total hoy`;
+  $('daylight').title = t('daylightTotal', { d: dur(d.daylight_duration[0] * 1000) });
   const midnight = localToDate(d.sunrise[0].slice(0, 10) + 'T00:00');
   const pct = (t) => `${Math.max(0, Math.min(100, ((t - midnight) / 864000)))}%`;
   $('day-light').style.left = pct(rise);
@@ -392,10 +390,10 @@ const AXIS = { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8a9ab
 function windDatasets(points) {
   const top = Math.max(10, ...points.map((p) => p.gust_kt)) + 3;
   return [
-    { label: 'Media', data: points.map((p) => ({ x: p.t, y: p.wind_kt })), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.12)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 },
-    { label: 'Racha', data: points.map((p) => ({ x: p.t, y: p.gust_kt })), borderColor: '#fb923c', tension: .3, borderWidth: 1.2, pointRadius: 0 },
+    { id: 'mean', label: t('chMean'), data: points.map((p) => ({ x: p.t, y: p.wind_kt })), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.12)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 },
+    { id: 'gust', label: t('chGust'), data: points.map((p) => ({ x: p.t, y: p.gust_kt })), borderColor: '#fb923c', tension: .3, borderWidth: 1.2, pointRadius: 0 },
     { // Flechas de dirección, una por hora
-      label: 'Dirección', type: 'scatter',
+      id: 'dir', label: t('chDir'), type: 'scatter',
       data: points.filter((p, i) => i % 12 === 0).map((p) => ({ x: p.t, y: top, dir: p.dir })),
       pointStyle: 'triangle', pointRadius: 6, backgroundColor: '#cbd5e1', borderWidth: 0,
       pointRotation: (ctx) => (ctx.raw ? ctx.raw.dir + 180 : 0),
@@ -411,7 +409,7 @@ function timeChartOptions(extra = {}) {
       legend: { display: false },
       tooltip: { callbacks: {
         title: (items) => (items.length ? hhmm(new Date(items[0].parsed.x)) : ''),
-        label: (it) => (it.dataset.label === 'Dirección' ? `Dirección ${cardinal(it.raw.dir)} ${it.raw.dir}°` : `${it.dataset.label}: ${fmt1(it.parsed.y)}`),
+        label: (it) => (it.dataset.id === 'dir' ? `${t('chDir')} ${cardinal(it.raw.dir)} ${it.raw.dir}°` : `${it.dataset.label}: ${fmt1(it.parsed.y)}`),
       } },
     },
     scales: {
@@ -430,7 +428,7 @@ function renderChart() {
     Object.assign(state.chart.options.scales.x, { min: now - 86400000, max: now });
     state.chart.update('none');
   } else {
-    const opts = timeChartOptions({ y: { title: { display: true, text: 'nudos', color: '#8a9ab5' } } });
+    const opts = timeChartOptions({ y: { title: { display: true, text: t('yKnots'), color: '#8a9ab5' } } });
     Object.assign(opts.scales.x, { min: now - 86400000, max: now });
     state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: opts });
   }
@@ -444,30 +442,30 @@ function openDetail(kind) {
   if (!window.Chart) return;
   let title, datasets, yTitle;
   if (kind === 'wind') {
-    title = 'Viento · últimas 24 h'; yTitle = 'nudos'; datasets = windDatasets(state.points);
+    title = t('dWind'); yTitle = t('yKnots'); datasets = windDatasets(state.points);
   } else if (kind === 'temp') {
-    title = 'Temperatura del aire · últimas 24 h'; yTitle = '°C';
-    datasets = [{ label: 'Aire', data: state.points.map((p) => ({ x: p.t, y: p.temp_c })), borderColor: '#f97316', pointRadius: 0, tension: .3 }];
-    if (state.marine) datasets.push({ label: 'Agua', data: hourlySeries(state.marine, 'sea_surface_temperature'), borderColor: '#38bdf8', pointRadius: 0, tension: .3 });
+    title = t('dTemp'); yTitle = '°C';
+    datasets = [{ label: t('chAir'), data: state.points.map((p) => ({ x: p.t, y: p.temp_c })), borderColor: '#f97316', pointRadius: 0, tension: .3 }];
+    if (state.marine) datasets.push({ label: t('chWater'), data: hourlySeries(state.marine, 'sea_surface_temperature'), borderColor: '#38bdf8', pointRadius: 0, tension: .3 });
   } else if (kind === 'tide' && state.marine) {
-    title = 'Marea · hoy y mañana (modelo)'; yTitle = 'm';
-    datasets = [{ label: 'Nivel', data: hourlySeries(state.marine, 'sea_level_height_msl'), borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,.15)', fill: true, pointRadius: 0, tension: .4 }];
+    title = t('dTide'); yTitle = 'm';
+    datasets = [{ label: t('chLevel'), data: hourlySeries(state.marine, 'sea_level_height_msl'), borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,.15)', fill: true, pointRadius: 0, tension: .4 }];
   } else if (kind === 'waves' && state.marine) {
-    title = 'Olas · hoy y mañana (modelo)'; yTitle = 'm';
-    datasets = [{ label: 'Altura', data: hourlySeries(state.marine, 'wave_height'), borderColor: '#38bdf8', pointRadius: 0, tension: .3 }];
+    title = t('dWaves'); yTitle = 'm';
+    datasets = [{ label: t('chHeight'), data: hourlySeries(state.marine, 'wave_height'), borderColor: '#38bdf8', pointRadius: 0, tension: .3 }];
   } else if (kind === 'sky' && state.meteo) {
-    title = 'Cielo y viento previsto · hoy y mañana'; yTitle = '% / nudos';
+    title = t('dSky'); yTitle = t('ySky');
     datasets = [
-      { label: 'Nubes %', data: hourlySeries(state.meteo, 'cloud_cover'), borderColor: '#94a3b8', pointRadius: 0 },
-      { label: 'Lluvia %', data: hourlySeries(state.meteo, 'precipitation_probability'), borderColor: '#60a5fa', pointRadius: 0 },
-      { label: 'Viento previsto', data: hourlySeries(state.meteo, 'wind_speed_10m'), borderColor: '#22c55e', pointRadius: 0 },
+      { label: t('chClouds'), data: hourlySeries(state.meteo, 'cloud_cover'), borderColor: '#94a3b8', pointRadius: 0 },
+      { label: t('chRain'), data: hourlySeries(state.meteo, 'precipitation_probability'), borderColor: '#60a5fa', pointRadius: 0 },
+      { label: t('chWindFc'), data: hourlySeries(state.meteo, 'wind_speed_10m'), borderColor: '#22c55e', pointRadius: 0 },
     ];
   } else return;
 
   $('detail-title').textContent = title;
   if (state.detailChart) state.detailChart.destroy();
   const opts = timeChartOptions({ y: { beginAtZero: kind !== 'tide' && kind !== 'temp', title: { display: true, text: yTitle, color: '#8a9ab5' } } });
-  opts.plugins.legend = { display: datasets.length > 1, labels: { color: '#8a9ab5', filter: (l) => l.text !== 'Dirección' } };
+  opts.plugins.legend = { display: datasets.length > 1, labels: { color: '#8a9ab5', filter: (l) => l.text !== t('chDir') } };
   state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts });
   $('detail').showModal();
 }
@@ -489,17 +487,33 @@ function buildTicks() {
 
 function tickClock() {
   renderDay();
-  $('clock').textContent = new Date().toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TZ });
+  $('clock').textContent = new Date().toLocaleString(LOCALE(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TZ });
 }
 
 function share() {
   const r = state.now && state.now.reading;
-  const txt = r ? `Punta Umbría ahora: ${fmt1(r.wind_kt)} nudos, racha ${fmt1(r.gust_kt)}, ${cardinal(r.dir)}. ${location.origin}${location.pathname}`
-    : `Viento en Punta Umbría: ${location.origin}${location.pathname}`;
+  const txt = r ? `${t('shareNow', { w: fmt1(r.wind_kt), g: fmt1(r.gust_kt), d: cardinal(r.dir) })} ${location.origin}${location.pathname}`
+    : `${t('shareGeneric')} ${location.origin}${location.pathname}`;
   window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
 }
 
+// Selector de idioma: cambia los textos al momento y recuerda la elección.
+function setupLang() {
+  const sel = $('lang');
+  sel.innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}" title="${v}">${k.toUpperCase()}</option>`).join('');
+  sel.value = LANG;
+  applyStaticTexts();
+  sel.addEventListener('change', () => {
+    LANG = sel.value;
+    try { localStorage.setItem('lang', LANG); } catch { /* modo privado */ }
+    applyStaticTexts();
+    if (state.chart) { state.chart.destroy(); state.chart = null; }
+    tickClock(); renderWind(); renderTemp(); renderTide(); renderDay(); renderWaves(); renderChart();
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  setupLang();
   buildTicks(); tickClock(); renderDay();
   document.querySelectorAll('[data-detail]').forEach((el) => {
     el.addEventListener('click', () => openDetail(el.dataset.detail));

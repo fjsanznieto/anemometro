@@ -91,6 +91,8 @@ Pantalla principal, con cabecera de fecha y hora. **Cada widget abre su propia g
 - **Olas**: dirección, altura y periodo. La flecha apunta hacia donde van las olas; la línea de arena es la playa (orientada al SSO) y el texto "origen" dice de dónde vienen.
 - **Alertas por Telegram**.
 
+- **Idiomas**: español, inglés, francés, alemán y portugués (`i18n.js`). Elige el del navegador, se puede cambiar arriba a la derecha y se recuerda; también `?lang=en`. Para añadir un idioma, copiar el bloque `en` de `i18n.js` y traducirlo.
+
 ## 6. Ideas (backlog)
 
 - Escala **Beaufort**.
