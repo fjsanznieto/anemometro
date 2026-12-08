@@ -982,6 +982,45 @@ function buildTicks() {
   }
 }
 
+// Radar: zoom 7 (el máximo que da RainViewer gratis), unos 500 km alrededor de Punta Umbría
+const RADAR_Z = 7, RADAR_FRAMES = 6;
+let radarTimer = null, radarLoaded = 0;
+async function openRadar() {
+  clearInterval(radarTimer);
+  const n = 2 ** RADAR_Z, lr = (CONFIG.LAT * Math.PI) / 180;
+  const px = ((CONFIG.LON + 180) / 360) * n * 256;
+  const py = ((1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2) * n * 256;
+  const x0 = px - 256, y0 = py - 256; // esquina del cuadro de 512 px
+  const tiles = [];
+  for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + 511) / 256); tx++)
+    for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + 511) / 256); ty++) tiles.push([tx, ty, tx * 256 - x0, ty * 256 - y0]);
+  const img = (href, x, y, op) => `<image href="${href}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="256.5" height="256.5"${op ? ` opacity="${op}"` : ''}/>`;
+  if (!$('radar-base').childElementCount)
+    $('radar-base').innerHTML = tiles.map(([tx, ty, x, y]) => img(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${RADAR_Z}/${ty}/${tx}`, x, y)).join('');
+  // La lista de imágenes cambia cada 10 min: no la volvemos a pedir antes
+  if (Date.now() - radarLoaded > 5 * 60000) {
+    try {
+      const m = await getJSON('https://api.rainviewer.com/public/weather-maps.json', 8000);
+      const past = (m.radar && m.radar.past || []).slice(-RADAR_FRAMES);
+      $('radar-frames').innerHTML = past.map((f) => `<g data-t="${f.time}" visibility="hidden">${tiles.map(([tx, ty, x, y]) => img(`${m.host}${f.path}/256/${RADAR_Z}/${tx}/${ty}/2/1_1.png`, x, y, .85)).join('')}</g>`).join('');
+      radarLoaded = Date.now();
+    } catch { $('radar-time').textContent = t('noData'); return; }
+  }
+  const frames = [...$('radar-frames').children];
+  if (!frames.length) { $('radar-time').textContent = t('noData'); return; }
+  let i = 0;
+  const show = () => {
+    frames.forEach((g, k) => g.setAttribute('visibility', k === i ? 'visible' : 'hidden'));
+    $('radar-time').textContent = hhmm(new Date(Number(frames[i].dataset.t) * 1000));
+  };
+  i = frames.length - 1; show();
+  let pause = 0;
+  radarTimer = setInterval(() => {
+    if (i === frames.length - 1 && pause++ < 3) return; // se para un poco en la imagen más reciente
+    pause = 0; i = (i + 1) % frames.length; show();
+  }, 700);
+}
+
 function tickClock() {
   renderDay();
   $('clock').textContent = new Date().toLocaleString(LOCALE(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TZ });
@@ -1093,14 +1132,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $(id).close();
     });
   }
-  // Radar de lluvia en una ventana (RainViewer); el enlace sigue sirviendo si algo falla.
+  // Radar de lluvia en una ventana: mapa propio con las imágenes de radar de RainViewer (última hora, animada).
   $('radar-link').addEventListener('click', (e) => {
     if (!$('radar').showModal) return;
     e.preventDefault();
-    const f = $('radar-frame');
-    if (!f.src) f.src = `https://www.rainviewer.com/map.html?loc=${CONFIG.LAT},${CONFIG.LON},8&oFa=0&oC=1&oU=0&oCS=1&oF=0&oAP=1&c=3&o=83&lm=1&layer=radar&sm=1&sn=1`;
     $('radar').showModal();
+    openRadar();
   });
+  $('radar').addEventListener('close', () => clearInterval(radarTimer));
   loadNow(); load24h(); loadOpenMeteo(); loadRecords(); loadSponsor();
   setInterval(loadRecords, 3600000);
   // Con la web en segundo plano o la pantalla apagada no se pide nada; al volver, se pone al día.
