@@ -604,6 +604,15 @@ function moonPhase(date = new Date()) {
   return { illum, icon: icons[Math.round((age / synodic) * 8) % 8] };
 }
 
+// Duración del crepúsculo civil (de -0,833° a -6° de altura del sol) para la fecha dada
+function twilightMs(date) {
+  const rad = Math.PI / 180, lat = CONFIG.LAT * rad;
+  const day = (date - new Date(date.getFullYear(), 0, 0)) / 864e5;
+  const decl = -23.44 * rad * Math.cos(2 * Math.PI / 365 * (day + 10));
+  const ha = (h) => Math.acos(Math.max(-1, Math.min(1, (Math.sin(h * rad) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl))))) / rad;
+  return (ha(-6) - ha(-0.833)) * 4 * 60000;
+}
+
 function renderDay() {
   const m = moonPhase();
   $('moon').textContent = `${Math.round(m.illum * 100)}%`;
@@ -618,8 +627,10 @@ function renderDay() {
   const dur = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
   const now = new Date();
   const nextRise = now < rise ? rise : d.sunrise[1] ? localToDate(d.sunrise[1]) : null;
+  // Tras la puesta aún se ve: contamos hasta el final del crepúsculo civil (sol 6° bajo el horizonte)
+  const dusk = new Date(set.getTime() + twilightMs(set));
   let txt;
-  if (now >= rise && now < set) txt = t('daylightLeft', { d: dur(set - now) });
+  if (now >= rise && now < dusk) txt = t('daylightLeft', { d: dur(dusk - now) });
   else txt = nextRise ? t('sunriseIn', { d: dur(nextRise - now) }) : t('night');
   $('daylight').innerHTML = txt;
   $('daylight').title = t('daylightTotal', { d: dur(d.daylight_duration[0] * 1000) });
