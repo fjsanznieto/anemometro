@@ -78,7 +78,10 @@ a { color: var(--wind); }
 .tidebox { display: flex; gap: 14px; }
 .tidebar { width: 34px; height: 150px; border-radius: 8px; background: #0d1626; border: 2px solid var(--line); position: relative; overflow: hidden; flex: none; }
 #tide-fill { position: absolute; bottom: 0; left: 0; right: 0; height: 0; background: repeating-linear-gradient(135deg, #0ea5e9 0 6px, #0284c7 6px 12px); transition: height 1s; }
-.tidebox .vals { display: flex; flex-direction: column; justify-content: space-between; }
+.tidebox { align-items: stretch; }
+.tidebox .vals { display: flex; flex-direction: column; justify-content: space-between; height: 154px; }
+.tidebox .vals p { margin: 0; line-height: 1.15; }
+.tidebox .hl small { display: block; }
 .tidebox .hl span { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .9rem; }
 .tidebox .now b { font-size: 1.2rem; }
 #tide-trend { color: var(--wind); font-weight: 800; white-space: nowrap; }
@@ -209,3 +212,4 @@ footer .small { font-size: .75rem; }
 #press-wrap.grp { gap: 5px; }
 
 .model-banner { background: rgba(167, 139, 250, .14); color: #c4b5fd; border-color: rgba(167, 139, 250, .5); }
+.tidebox .vals p:first-child { margin-top: -3px; } .tidebox .vals p:last-child { margin-bottom: -2px; }
