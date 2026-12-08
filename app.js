@@ -472,7 +472,10 @@ function renderTide() {
   $('tide-fill').style.height = `${max > min ? Math.round(((now - min) / (max - min)) * 100) : 50}%`;
   $('tide-now').textContent = `${fmt1(now)} m`;
   const nx = ext.find((e) => e.t > nowMs);
-  $('tide-trend').textContent = (nx ? nx.high : lv[i + 1] > now) ? t('rising') : t('falling');
+  const [arrow, ...word] = ((nx ? nx.high : lv[i + 1] > now) ? t('rising') : t('falling')).split(' ');
+  $('tide-trend').innerHTML = '';
+  const ar = document.createElement('span'); ar.className = 'tide-arrow'; ar.textContent = arrow;
+  $('tide-trend').append(ar, ` ${word.join(' ')}`);
   const lbl = (e) => (e ? `${hhmm(e.t)} · ${fmt1(e.h)} m` : '--');
   $('tide-next-high').textContent = lbl(nextHigh);
   $('tide-next-low').textContent = lbl(nextLow);
