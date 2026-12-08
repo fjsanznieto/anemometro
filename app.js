@@ -650,7 +650,7 @@ function renderCorners() {
   let tide = null;
   if (state.marine && state.marine.hourly && state.marine.hourly.sea_level_height_msl) {
     const td = tideAt(now);
-    if (td) tide = `🌊${td.next >= td.y ? '↑' : '↓'} ${fmt1(td.y)} <small class="cu">m</small>`;
+    if (td) tide = `<svg class="sea" viewBox="0 0 24 16" aria-hidden="true"><path d="M1 5q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0M1 11q2.75-3 5.5 0t5.5 0t5.5 0t5.5 0"/></svg>${td.next >= td.y ? '↑' : '↓'} ${fmt1(td.y)} <small class="cu">m</small>`;
   }
   set('c-tide', tide);
   // Luz
@@ -982,27 +982,32 @@ function buildTicks() {
   }
 }
 
-// Radar: zoom 7 (el máximo que da RainViewer gratis), unos 500 km alrededor de Punta Umbría
-const RADAR_Z = 7, RADAR_FRAMES = 6;
+// Radar: zoom 7 (el máximo que da RainViewer gratis) ampliado para ver la costa de Huelva (~250 km);
+// el satélite de fondo va a zoom 9 para que se vea nítido.
+const RADAR_Z = 7, RADAR_BASE_Z = 9, RADAR_VIEW = 256, RADAR_FRAMES = 6;
 let radarTimer = null, radarLoaded = 0;
 async function openRadar() {
   clearInterval(radarTimer);
-  const n = 2 ** RADAR_Z, lr = (CONFIG.LAT * Math.PI) / 180;
-  const px = ((CONFIG.LON + 180) / 360) * n * 256;
-  const py = ((1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2) * n * 256;
-  const x0 = px - 256, y0 = py - 256; // esquina del cuadro de 512 px
-  const tiles = [];
-  for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + 511) / 256); tx++)
-    for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + 511) / 256); ty++) tiles.push([tx, ty, tx * 256 - x0, ty * 256 - y0]);
-  const img = (href, x, y, op) => `<image href="${href}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="256.5" height="256.5"${op ? ` opacity="${op}"` : ''}/>`;
+  const lr = (CONFIG.LAT * Math.PI) / 180;
+  const worldPx = (z) => [((CONFIG.LON + 180) / 360) * 2 ** z * 256, ((1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2) * 2 ** z * 256];
+  // Cuadrícula de teselas a zoom z que cubre el cuadro, en unidades del cuadro (px a zoom 7)
+  const grid = (z) => {
+    const k = 2 ** (z - RADAR_Z), [px, py] = worldPx(z), half = (RADAR_VIEW / 2) * k, size = 256 / k, out = [];
+    for (let tx = Math.floor((px - half) / 256); tx <= Math.floor((px + half - 1) / 256); tx++)
+      for (let ty = Math.floor((py - half) / 256); ty <= Math.floor((py + half - 1) / 256); ty++)
+        out.push([tx, ty, (tx * 256 - px + half) / k, (ty * 256 - py + half) / k, size]);
+    return out;
+  };
+  const img = (href, x, y, w, op) => `<image href="${href}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(w + 0.3).toFixed(2)}" height="${(w + 0.3).toFixed(2)}"${op ? ` opacity="${op}"` : ''}/>`;
+  const tiles = grid(RADAR_Z);
   if (!$('radar-base').childElementCount)
-    $('radar-base').innerHTML = tiles.map(([tx, ty, x, y]) => img(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${RADAR_Z}/${ty}/${tx}`, x, y)).join('');
+    $('radar-base').innerHTML = grid(RADAR_BASE_Z).map(([tx, ty, x, y, w]) => img(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${RADAR_BASE_Z}/${ty}/${tx}`, x, y, w)).join('');
   // La lista de imágenes cambia cada 10 min: no la volvemos a pedir antes
   if (Date.now() - radarLoaded > 5 * 60000) {
     try {
       const m = await getJSON('https://api.rainviewer.com/public/weather-maps.json', 8000);
       const past = (m.radar && m.radar.past || []).slice(-RADAR_FRAMES);
-      $('radar-frames').innerHTML = past.map((f) => `<g data-t="${f.time}" visibility="hidden">${tiles.map(([tx, ty, x, y]) => img(`${m.host}${f.path}/256/${RADAR_Z}/${tx}/${ty}/2/1_1.png`, x, y, .85)).join('')}</g>`).join('');
+      $('radar-frames').innerHTML = past.map((f) => `<g data-t="${f.time}" visibility="hidden">${tiles.map(([tx, ty, x, y, w]) => img(`${m.host}${f.path}/256/${RADAR_Z}/${tx}/${ty}/2/1_1.png`, x, y, w, .85)).join('')}</g>`).join('');
       radarLoaded = Date.now();
     } catch { $('radar-time').textContent = t('noData'); return; }
   }
