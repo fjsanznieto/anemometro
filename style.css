@@ -41,6 +41,7 @@ a { color: var(--wind); }
 .corner { position: absolute; font-size: clamp(1.15rem, 5vw, 1.4rem); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; line-height: 1; }
 .corner.tl { top: 12px; left: 14px; } .corner.tr { top: 12px; right: 14px; }
 .corner.bl { bottom: 12px; left: 14px; } .corner.br { bottom: 12px; right: 14px; }
+.corner .cu { display: inline; font-size: .65em; font-weight: 600; text-transform: none; }
 .corner .up { color: #4ade80; } .corner .down { color: #f87171; } .corner .flat { color: var(--muted); }
 #compass { width: min(100%, 360px); aspect-ratio: 1; }
 #map-tiles { opacity: .75; }

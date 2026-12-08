@@ -637,7 +637,7 @@ function renderCorners() {
     for (let i = 0; i < s.length - 1; i++) {
       if (x >= s[i].x && x <= s[i + 1].x) {
         const v = s[i].y + ((s[i + 1].y - s[i].y) * (x - s[i].x)) / (s[i + 1].x - s[i].x);
-        fc = `🔮 <span style="color:${windColor(v)}">${Math.round(v)}</span>`; break;
+        fc = `🔮 <span style="color:${windColor(v)}">${Math.round(v)}</span> <small class="cu">kn</small>`; break;
       }
     }
   }
@@ -646,14 +646,14 @@ function renderCorners() {
   let tide = null;
   if (state.marine && state.marine.hourly && state.marine.hourly.sea_level_height_msl) {
     const td = tideAt(now);
-    if (td) tide = `🌊${td.next >= td.y ? '↑' : '↓'} ${fmt1(td.y)}`;
+    if (td) tide = `🌊${td.next >= td.y ? '↑' : '↓'} ${fmt1(td.y)} <small class="cu">m</small>`;
   }
   set('c-tide', tide);
   // Luz
   let light = null;
   if (state.light) {
     const m = Math.max(0, Math.round(state.light.ms / 60000));
-    const d = m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}'`;
+    const d = m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
     light = `${state.light.day ? '☀️' : '🌙'} ${d}`;
   }
   set('c-light', light);
