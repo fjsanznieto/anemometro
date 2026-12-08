@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReading, groupMinutes, findSpike, qualityIssues, mergeRecord, cleanHit } from '../src/index.js';
+import { parseReading, groupMinutes, findSpike, qualityIssues, mergeRecord, cleanHit, lowBatteries, alertDecisions } from '../src/index.js';
 
 test('convierte unidades de la estación a nudos, °C y hPa', () => {
   const r = parseReading({ windspeedmph: '10', windgustmph: '20', winddir: '360', tempf: '50', baromrelin: '29.92', humidity: '60' }, 0);
@@ -65,4 +65,20 @@ test('las estadísticas solo guardan valores limpios y anónimos', () => {
   assert.equal(cleanHit({ k: 'hack' }), null);
   const a = cleanHit({ k: 'ad_click', i: 'Escuela', d: 'raro', l: 'xxx' });
   assert.equal(a.item, 'Escuela'); assert.equal(a.device, null); assert.equal(a.lang, null); assert.equal(a.seconds, null);
+});
+
+test('detecta baterías bajas de los distintos tipos de sensor', () => {
+  assert.deepEqual(lowBatteries({ wh65batt: '0', wh25batt: '0', wh90batt: '3.1' }), []);
+  assert.deepEqual(lowBatteries({ wh65batt: '1', wh80batt: '2.2', wh68batt: '1.1', pm25batt1: '1', batt1: '0' }), ['wh65batt', 'wh80batt', 'wh68batt', 'pm25batt1']);
+});
+
+test('avisa una sola vez de estación caída y batería baja, y de la vuelta', () => {
+  const now = 10 * 3600000;
+  let r = alertDecisions({ ts: now - 40 * 60000, source: 'WH2650', batt_low: 'wh65batt' }, {}, now);
+  assert.equal(r.msgs.length, 2); assert.deepEqual(r.next, { offline: 1, batt: 1 });
+  r = alertDecisions({ ts: now - 50 * 60000, source: 'WH2650', batt_low: 'wh65batt' }, r.next, now);
+  assert.equal(r.msgs.length, 0);
+  r = alertDecisions({ ts: now - 5000, source: 'WH2650', batt_low: '' }, r.next, now);
+  assert.equal(r.msgs.length, 2); assert.deepEqual(r.next, { offline: 0, batt: 0 });
+  assert.equal(alertDecisions({ ts: now - 40 * 60000, source: 'SIMULADOR_GITHUB', batt_low: '' }, {}, now).msgs.length, 0);
 });

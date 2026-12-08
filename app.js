@@ -193,7 +193,7 @@ async function loadOpenMeteo() {
   const base = `latitude=${CONFIG.LAT}&longitude=${CONFIG.LON}&timezone=${encodeURIComponent(CONFIG.TZ)}`;
   try {
     state.meteo = await getJSON(`https://api.open-meteo.com/v1/forecast?${base}&wind_speed_unit=kn&forecast_days=2` +
-      '&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,relative_humidity_2m,surface_pressure' +
+      '&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,relative_humidity_2m,surface_pressure,uv_index' +
       '&hourly=cloud_cover,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m' +
       '&daily=sunrise,sunset,daylight_duration', 12000);
   } catch (e) { console.warn('Open-Meteo previsión', e); }
@@ -310,6 +310,37 @@ function renderDirRange() {
   }
 }
 
+// Sensación térmica: índice de calor con calor, sensación por viento con frío; si no, la temperatura.
+function feelsLike(t, rh, kmh) {
+  if (t === null || t === undefined) return null;
+  if (t >= 27 && rh !== null && rh !== undefined) {
+    const f = t * 9 / 5 + 32;
+    const hi = -42.379 + 2.04901523 * f + 10.14333127 * rh - 0.22475541 * f * rh - 6.83783e-3 * f * f
+      - 5.481717e-2 * rh * rh + 1.22874e-3 * f * f * rh + 8.5282e-4 * f * rh * rh - 1.99e-6 * f * f * rh * rh;
+    return (hi - 32) * 5 / 9;
+  }
+  if (t <= 10 && kmh !== null && kmh > 4.8) {
+    const v = Math.pow(kmh, 0.16);
+    return 13.12 + 0.6215 * t - 11.37 * v + 0.3965 * t * v;
+  }
+  return t;
+}
+
+// UV (estación o, si no, previsión) con su color de riesgo, y lluvia medida por la estación.
+const uvColor = (u) => (u < 3 ? '#4ade80' : u < 6 ? '#facc15' : u < 8 ? '#fb923c' : u < 11 ? '#f87171' : '#c084fc');
+function renderUvRain() {
+  const r = state.now && state.now.online ? state.now.reading : null;
+  const c = state.meteo && state.meteo.current;
+  const uv = r && r.uv !== null && r.uv !== undefined ? r.uv : c && c.uv_index !== undefined ? c.uv_index : null;
+  $('uv').textContent = uv === null ? '--' : fmt0(uv);
+  $('uv').style.color = uv === null ? '' : uvColor(uv);
+  const day = r ? r.rain_day_mm : null;
+  $('rain-st').hidden = day === null || day === undefined;
+  if (!$('rain-st').hidden) {
+    $('rain').textContent = r.rain_rate_mm > 0 ? `${fmt1(r.rain_rate_mm)} mm/h · ${t('raining')}` : `${fmt1(day)} mm`;
+  }
+}
+
 function renderTemp() {
   const r = state.now && state.now.online ? state.now.reading : null;
   const c = state.meteo && state.meteo.current;
@@ -321,6 +352,10 @@ function renderTemp() {
   $('air').textContent = air === null ? '--' : `${fmt1(air)}°`;
   $('water').textContent = water === null ? '--' : `${fmt1(water)}°`;
   $('hum').textContent = hum === null ? '--' : `${fmt0(hum)}%`;
+  const windKmh = r ? r.wind_kt * 1.852 : c ? c.wind_speed_10m * 1.852 : null;
+  const fl = feelsLike(air, hum, windKmh);
+  $('feels').textContent = fl === null ? '--' : `${fmt1(fl)}°`;
+  renderUvRain();
   $('press').textContent = press === null ? '--' : `${fmt0(press)}`;
   // Mínima y máxima de hoy (aire)
   const temps = todayPoints().map((p) => p.temp_c).filter((t) => t !== null && !Number.isNaN(t));

@@ -93,10 +93,13 @@ Pantalla principal, con cabecera de fecha y hora. **Cada widget abre su propia g
 
 - **Idiomas**: español, inglés, francés, alemán y portugués (`i18n.js`). Elige el del navegador, se puede cambiar arriba a la derecha y se recuerda; también `?lang=en`. Para añadir un idioma, copiar el bloque `en` de `i18n.js` y traducirlo.
 
-- **Estadísticas de uso** (para anunciantes): anónimas, sin cookies ni IP ni identificadores. La web envía al ocultarse (sendBeacon a `POST /api/hit`) tiempo a la vista, idioma, aparato, si es app y dominio de origen; el país/región lo pone Cloudflare. Tabla `visits` (migración 0004), 400 días. Resumen público en `GET /api/stats?days=` y página `stats.html`. `?nostats` en la URL para no contarse uno mismo.
+- **Estadísticas de uso** (para anunciantes): anónimas, sin cookies ni IP ni identificadores. La web envía al ocultarse (sendBeacon a `POST /api/hit`) tiempo a la vista, idioma, aparato, si es app y dominio de origen; el país/región lo pone Cloudflare. Tabla `visits` (migración 0004), 400 días. Resumen PRIVADO en `GET /api/stats?days=&key=` (secreto STATS_KEY) y página `stats.html` que pide la clave (sin enlace desde la web). `?nostats` en la URL para no contarse uno mismo.
 - **Patrocinadores**: `sponsors.json` (enabled, lista con nombre, texto por idioma, url, logo en `sponsors/`, fechas). Apagado por defecto; `?anuncio=1` lo enseña para probar. Cuenta vistas y clics por anunciante.
 - **Copia en Cloudflare**: el Worker también sirve la web (assets en `worker/public`, copiados por `tools/copiar-web.sh` en el workflow) en https://punta-umbria-windts.javisanz-984.workers.dev/. Allí la web usa la API de su mismo dominio.
 - **Datos para uso comercial** (si se activan anuncios, Open-Meteo deja de ser gratis): AEMET OpenData permite uso comercial gratis citando "Fuente: AEMET" (previsión, cielo, sol, playa con temperatura del agua y oleaje por niveles); Copernicus Marine es gratis también comercial con la frase de atribución (olas, nivel del mar, temperatura del agua). Puertos del Estado pide autorización escrita. Requiere: clave de AEMET y cuenta de Copernicus.
+
+- **UV, lluvia y sensación térmica**: UV de la estación (o previsión) con color de riesgo y lluvia de la estación en la franja del día; sensación térmica calculada en la tarjeta de temperatura.
+- **Avisos privados por Telegram** (solo para Javi): cada 15 min el Worker mira si la estación lleva más de 30 min sin enviar (no con el simulador) o si algún sensor tiene batería baja (campos *batt* de Ecowitt, columna `readings.batt_low`, no sale en la API). Secretos TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID en GitHub; lanzando el workflow a mano manda un mensaje de prueba.
 
 ## 6. Ideas (backlog)
 

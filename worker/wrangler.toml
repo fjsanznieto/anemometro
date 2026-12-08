@@ -21,7 +21,7 @@ migrations_dir = "migrations"
 
 # Limpieza diaria de lecturas brutas de más de 48 h (03:15 UTC).
 [triggers]
-crons = ["15 3 * * *"]
+crons = ["15 3 * * *", "*/15 * * * *"]
 
 # Secreto (no va aquí): STATION_PASSKEY
 
@@ -45,4 +45,4 @@ namespace_id = "1002"
   limit = 30
   period = 60
 
-# Secretos opcionales (no van aquí): INGEST_TOKEN, STATION_IPS
+# Secretos opcionales (no van aquí): INGEST_TOKEN, STATION_IPS, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, STATS_KEY

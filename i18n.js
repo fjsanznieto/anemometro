@@ -6,6 +6,7 @@ const LOCALES = { es: 'es-ES', en: 'en-GB', fr: 'fr-FR', de: 'de-DE', pt: 'pt-PT
 
 const STR = {
   es: {
+    feelsLike: 'sensación', rainProbTitle: 'Probabilidad de lluvia (previsión)', rainTitle: 'Lluvia medida por la estación hoy', uvTitle: 'Índice UV', raining: 'lloviendo',
     sponsor: 'Patrocinador', statsLink: 'Estadísticas de uso', privacy: 'Estadísticas anónimas, sin cookies',
     pageTitle: 'Viento Punta Umbría',
     pageDesc: 'Viento en tiempo real en Punta Umbría: nudos, racha, dirección, marea, agua y olas.',
@@ -40,6 +41,7 @@ const STR = {
     kMarginal: 'Justo: cometa grande o foil', kGood: '¡Buenas condiciones!', kStrong: 'Fuerte: solo expertos',
   },
   en: {
+    feelsLike: 'feels like', rainProbTitle: 'Chance of rain (forecast)', rainTitle: 'Rain measured by the station today', uvTitle: 'UV index', raining: 'raining',
     sponsor: 'Sponsor', statsLink: 'Usage statistics', privacy: 'Anonymous statistics, no cookies',
     pageTitle: 'Punta Umbría wind',
     pageDesc: 'Live wind in Punta Umbría: knots, gusts, direction, tide, water and waves.',
@@ -74,6 +76,7 @@ const STR = {
     kMarginal: 'Marginal: big kite or foil', kGood: 'Good conditions!', kStrong: 'Strong: experts only',
   },
   fr: {
+    feelsLike: 'ressenti', rainProbTitle: 'Probabilité de pluie (prévision)', rainTitle: 'Pluie mesurée par la station aujourd’hui', uvTitle: 'Indice UV', raining: 'il pleut',
     sponsor: 'Sponsor', statsLink: 'Statistiques d’utilisation', privacy: 'Statistiques anonymes, sans cookies',
     pageTitle: 'Vent à Punta Umbría',
     pageDesc: 'Vent en temps réel à Punta Umbría : nœuds, rafales, direction, marée, eau et vagues.',
@@ -108,6 +111,7 @@ const STR = {
     kMarginal: 'Juste : grande aile ou foil', kGood: 'Bonnes conditions !', kStrong: 'Fort : experts seulement',
   },
   de: {
+    feelsLike: 'gefühlt', rainProbTitle: 'Regenwahrscheinlichkeit (Vorhersage)', rainTitle: 'Heute von der Station gemessener Regen', uvTitle: 'UV-Index', raining: 'Regen',
     sponsor: 'Sponsor', statsLink: 'Nutzungsstatistik', privacy: 'Anonyme Statistik, ohne Cookies',
     pageTitle: 'Wind in Punta Umbría',
     pageDesc: 'Live-Wind in Punta Umbría: Knoten, Böen, Richtung, Gezeiten, Wasser und Wellen.',
@@ -142,6 +146,7 @@ const STR = {
     kMarginal: 'Knapp: großer Kite oder Foil', kGood: 'Gute Bedingungen!', kStrong: 'Stark: nur für Könner',
   },
   pt: {
+    feelsLike: 'sensação', rainProbTitle: 'Probabilidade de chuva (previsão)', rainTitle: 'Chuva medida pela estação hoje', uvTitle: 'Índice UV', raining: 'a chover',
     sponsor: 'Patrocinador', statsLink: 'Estatísticas de utilização', privacy: 'Estatísticas anónimas, sem cookies',
     pageTitle: 'Vento em Punta Umbría',
     pageDesc: 'Vento em tempo real em Punta Umbría: nós, rajadas, direção, maré, água e ondas.',

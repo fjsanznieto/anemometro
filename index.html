@@ -71,6 +71,7 @@
         </div>
         <div class="vals">
           <p><b id="air">--</b><small data-i18n="air">aire</small></p>
+          <p><b id="feels">--</b><small data-i18n="feelsLike">sensación</small></p>
           <p><b id="water">--</b><small data-i18n="water">agua</small></p>
           <p><b id="hum">--</b><small data-i18n="humidity">humedad</small></p>
           <p><b id="press">--</b><small data-i18n="pressure">presión</small></p>
@@ -101,7 +102,9 @@
       <div class="daybar"><div id="day-light"></div><div id="day-now"></div></div>
       <div class="dayfoot">
         <span>☁️ <b id="clouds">--</b></span>
-        <span>🌧️ <b id="rainprob">--</b></span>
+        <span data-i18n-title="rainProbTitle" title="Probabilidad de lluvia (previsión)">🌧️ <b id="rainprob">--</b></span>
+        <span id="rain-st" data-i18n-title="rainTitle" title="Lluvia medida por la estación hoy" hidden>💧 <b id="rain">--</b></span>
+        <span data-i18n-title="uvTitle" title="Índice UV">UV <b id="uv" class="uv">--</b></span>
         <span><span id="moon-icon">🌙</span> <b id="moon">--</b></span>
         <a href="https://www.rainviewer.com/map.html?loc=37.17,-6.96,8" target="_blank" rel="noopener" class="link">radar ›</a>
       </div>
@@ -134,7 +137,7 @@
   <footer>
     <button id="share" class="btn" data-i18n="share">Compartir por WhatsApp</button>
     <p id="footer-text">Estación propia en Punta Umbría · Marea, agua, olas y previsión: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (modelo, no apto para navegación)</p>
-    <p class="small"><a href="stats.html" data-i18n="statsLink">Estadísticas de uso</a> · <span data-i18n="privacy">Estadísticas anónimas, sin cookies</span></p>
+    <p class="small" data-i18n="privacy">Estadísticas anónimas, sin cookies</p>
   </footer>
 
   <dialog id="detail">
