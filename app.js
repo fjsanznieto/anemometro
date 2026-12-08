@@ -981,10 +981,20 @@ document.addEventListener('DOMContentLoaded', () => {
   $('share').addEventListener('click', share);
   document.querySelectorAll('#activity button').forEach((b) => b.addEventListener('click', () => setActivity(b.dataset.act)));
   setActivity(activity);
-  // Tocar fuera de la ventana (en la zona oscura) la cierra.
-  $('detail').addEventListener('click', (e) => {
-    const r = $('detail').getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('detail').close();
+  // Tocar fuera de una ventana (en la zona oscura) la cierra.
+  for (const id of ['detail', 'radar']) {
+    $(id).addEventListener('click', (e) => {
+      const r = $(id).getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $(id).close();
+    });
+  }
+  // Radar de lluvia en una ventana (RainViewer); el enlace sigue sirviendo si algo falla.
+  $('radar-link').addEventListener('click', (e) => {
+    if (!$('radar').showModal) return;
+    e.preventDefault();
+    const f = $('radar-frame');
+    if (!f.src) f.src = `https://www.rainviewer.com/map.html?loc=${CONFIG.LAT},${CONFIG.LON},8&oFa=0&oC=1&oU=0&oCS=1&oF=0&oAP=1&c=3&o=83&lm=1&layer=radar&sm=1&sn=1`;
+    $('radar').showModal();
   });
   loadNow(); load24h(); loadOpenMeteo(); loadRecords(); loadSponsor();
   setInterval(loadRecords, 3600000);
