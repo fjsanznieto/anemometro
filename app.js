@@ -679,7 +679,7 @@ function renderCorners() {
     if (now - L < 15 * 60000 && a !== null && b !== null) {
       const d = Math.round(a - b);
       const h1 = '<sup class="in1h">-1h</sup>';
-      trend = d >= 2 ? `📈${h1} <span class="up">+${d}</span> <small class="cu">kn</small>` : d <= -2 ? `📉${h1} <span class="down">${d}</span> <small class="cu">kn</small>` : `➖${h1} <span class="flat">=</span>`;
+      trend = `${d >= 2 ? '📈' : d <= -2 ? '📉' : '➖'}${h1}`; // solo el icono (el número va en la ayuda)
     }
   }
   set('c-trend', trend);

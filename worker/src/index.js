@@ -191,6 +191,13 @@ async function ingest(request, env, ip) {
     return new Response('Unauthorized', { status: 401 });
   }
 
+  // Datos de prueba frente a reales: el primer dato de la estación de verdad borra todo lo de prueba,
+  // y desde entonces se ignora el simulador.
+  const simulated = /SIMUL/i.test(String(form.stationtype || ''));
+  const since = await realSince(env);
+  if (simulated && since) return new Response('OK', { status: 200 }); // ya hay estación real: se ignora
+  if (!simulated && !since) await startRealData(env, Date.now());
+
   const r = parseReading(form, Date.now());
   if (r.wind_kt === null || r.dir === null) {
     return new Response('Bad Request: faltan viento o dirección', { status: 400 });
@@ -221,6 +228,26 @@ async function ingest(request, env, ip) {
   memo.delete('now');
 
   return new Response('OK', { status: 200 });
+}
+
+let realSinceMs = null;
+async function realSince(env) {
+  if (realSinceMs) return realSinceMs;
+  const row = await env.DB.prepare("SELECT value FROM records WHERE key = 'real_since'").first();
+  realSinceMs = row ? row.value : null;
+  return realSinceMs;
+}
+// Borra los datos de prueba (lecturas, medias por minuto y récords de temperatura) y marca el inicio de los reales.
+async function startRealData(env, now) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM readings WHERE ts < ? OR source LIKE ?').bind(now, '%SIMUL%'),
+    env.DB.prepare('DELETE FROM minutes WHERE minute < ?').bind(now),
+    env.DB.prepare("DELETE FROM records WHERE key IN ('temp_min', 'temp_max')"),
+    env.DB.prepare("INSERT INTO records (key, value, ts) VALUES ('real_since', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, ts = excluded.ts").bind(now, now),
+  ]);
+  realSinceMs = now;
+  memo.clear();
+  console.log('Primer dato de la estación real: borrados los datos de prueba');
 }
 
 export function parseReading(f, ts) {
