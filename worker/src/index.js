@@ -80,6 +80,11 @@ export default {
           const days = Math.max(1, Math.min(400, parseInt(searchParams.get('days') || '30', 10) || 30));
           return json(await cached(`stats:${days}`, 600000, () => getStats(env, days)), cors, 0); // sin caché pública
         }
+        if (pathname === '/api/marine') {
+          const row = await cached('marine', 600000, () => env.DB.prepare('SELECT json, updated FROM extdata WHERE key = ?').bind('copernicus').first());
+          if (!row) return json({ error: 'Sin datos del mar' }, cors, 0, 404);
+          return new Response(row.json, { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Updated': String(row.updated) } });
+        }
         if (pathname === '/api/aemet/forecast') {
           if (!env.AEMET_API_KEY) return json({ error: 'Sin clave AEMET' }, cors, 0, 404);
           return json(await cached('aemet:fc', 1800000, () => aemetForecast(env)), cors, 900);
