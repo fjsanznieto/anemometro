@@ -108,12 +108,16 @@
       </div>
       <div class="daybar"><div id="day-light"></div><div id="day-now"></div></div>
       <div class="dayfoot">
-        <span>☁️ <b id="clouds">--</b></span>
-        <span data-i18n-title="rainProbTitle" title="Probabilidad de lluvia (previsión)">🌧️ <b id="rainprob">--</b></span>
-        <span id="rain-st" data-i18n-title="rainTitle" title="Lluvia medida por la estación hoy" hidden>💧 <b id="rain">--</b></span>
-        <span data-i18n-title="uvTitle" title="Índice UV">UV <b id="uv" class="uv">--</b></span>
-        <span id="press-wrap"><span id="press-lbl">presión</span> <b id="press">--</b></span>
-        <a id="radar-link" href="https://www.rainviewer.com/map.html?loc=37.17,-6.96,8" target="_blank" rel="noopener" class="link" data-i18n="rainRadar">Radar lluvia ›</a>
+        <span class="grp" data-i18n-title="skyGroup" title="Sol y nubes">
+          <span data-i18n-title="cloudsTitle" title="Cielo cubierto de nubes">☁️ <b id="clouds">--</b></span>
+          <span data-i18n-title="uvTitle" title="Índice UV">UV <b id="uv" class="uv">--</b></span>
+        </span>
+        <span class="grp">
+          <span data-i18n-title="rainProbTitle" title="Probabilidad de lluvia (previsión)">🌧️ <b id="rainprob">--</b></span>
+          <span id="rain-st" data-i18n-title="rainTitle" title="Lluvia medida por la estación hoy" hidden>💧 <b id="rain">--</b></span>
+          <a id="radar-link" href="https://www.rainviewer.com/map.html?loc=37.17,-6.96,8" target="_blank" rel="noopener" class="link" data-i18n="rainRadar">Radar lluvia ›</a>
+        </span>
+        <span id="press-wrap" class="grp"><span id="press-lbl">presión</span> <b id="press">--</b></span>
       </div>
     </section>
 
