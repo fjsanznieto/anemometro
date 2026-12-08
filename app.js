@@ -581,6 +581,17 @@ const dirStripPlugin = {
   },
 };
 
+// Deja hueco entre la leyenda y la gráfica (para la franja de flechas de dirección).
+const legendGapPlugin = {
+  id: 'legendGap',
+  beforeInit(chart) {
+    const lg = chart.legend;
+    if (!lg) return;
+    const fit = lg.fit;
+    lg.fit = function () { fit.call(this); const o = chart.options.plugins.legendGap; if (o && o.gap) this.height += o.gap; };
+  },
+};
+
 // Altura en píxeles de la línea ya dibujada (curva suavizada de Chart.js) en una x de píxel.
 function tideCurveY(chart) {
   const els = chart.getDatasetMeta(0).data;
@@ -723,7 +734,7 @@ function openDetail(kind) {
   if (state.detailChart) state.detailChart.destroy();
   const opts = timeChartOptions({ y: { beginAtZero: kind !== 'tide' && kind !== 'temp', title: { display: true, text: yTitle, color: '#8a9ab5' } } });
   opts.plugins.legend = { display: datasets.length > 1, labels: { color: '#8a9ab5' } };
-  if (kind === 'wind') { opts.plugins.dirStrip = { hours: hourlyDirections(state.points) }; opts.layout = { padding: { top: 36 } }; }
+  if (kind === 'wind') { opts.plugins.dirStrip = { hours: hourlyDirections(state.points) }; opts.plugins.legendGap = { gap: 38 }; }
   if (tideNow) {
     const now = Date.now();
     Object.assign(opts.scales.x, { min: now - 12 * 3600000, max: now + 36 * 3600000 });
@@ -733,7 +744,7 @@ function openDetail(kind) {
       label: `${t('nowWord')} · ${fmt1(tideNow.y)} m ${up ? t('rising') : t('falling')}` };
     opts.layout = { padding: { top: 22 } };
   }
-  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts, plugins: [dirStripPlugin, nowMarkPlugin] });
+  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts, plugins: [dirStripPlugin, nowMarkPlugin, legendGapPlugin] });
   $('detail').showModal();
 }
 
