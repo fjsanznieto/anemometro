@@ -143,7 +143,9 @@ function renderWind() {
   }
   const k = kiteRating(wind, gust, dir);
   $('kite-emoji').textContent = k.e;
-  $('kite-text').textContent = k.t + (model && k.t ? ' (modelo)' : '');
+  // Sin texto visible: la frase queda como ayuda al pasar el dedo o el ratón.
+  $('kite').title = k.t + (model && k.t ? ' (modelo)' : '');
+  $('kite').setAttribute('aria-label', $('kite').title);
   if (wind !== undefined && wind !== null) {
     const b = beaufort(wind);
     $('beaufort').textContent = `${b} Beaufort · ${BEAUFORT_TXT[b]}${model ? ' · modelo' : ''}`;
