@@ -7,6 +7,7 @@ const CONFIG = {
   NOW_EVERY: 5000,          // dato actual
   CHART_EVERY: 60000,       // gráfica 24 h
   OPENMETEO_EVERY: 15 * 60000,
+  VERSION_EVERY: 5 * 60000,  // mira si hay una versión nueva de la web
 };
 // Permite probar contra otro servidor: index.html?api=http://localhost:8787
 const apiParam = new URLSearchParams(location.search).get('api');
@@ -73,6 +74,25 @@ async function load24h() {
   renderChart();
   renderWind();
   renderTemp();
+}
+
+// Versión nueva de la web: compara los ficheros de la web con los que se cargaron al abrirla.
+// Si alguno ha cambiado (se ha publicado un cambio), recarga la página sola.
+const WEB_FILES = ['index.html', 'app.js', 'style.css'];
+let webFingerprint = null;
+async function checkNewVersion() {
+  try {
+    const texts = await Promise.all(WEB_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(r.status)))));
+    let h = 0;
+    for (const ch of texts.join('\u0000')) h = (Math.imul(h, 31) + ch.codePointAt(0)) | 0;
+    if (webFingerprint === null) { webFingerprint = h; return; }
+    if (h === webFingerprint) return;
+    // Evita recargas en bucle si el servidor aún está repartiendo la versión nueva
+    const last = Number(sessionStorage.getItem('reloadedAt') || 0);
+    if (Date.now() - last < 10 * 60000) return;
+    sessionStorage.setItem('reloadedAt', String(Date.now()));
+    location.reload();
+  } catch (e) { /* sin conexión: ya se mirará luego */ }
 }
 
 async function loadRecords() {
@@ -468,4 +488,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(loadOpenMeteo, CONFIG.OPENMETEO_EVERY);
   setInterval(tickClock, 15000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  checkNewVersion();
+  setInterval(checkNewVersion, CONFIG.VERSION_EVERY);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewVersion(); });
 });
