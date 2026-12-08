@@ -80,6 +80,16 @@ export default {
           const days = Math.max(1, Math.min(400, parseInt(searchParams.get('days') || '30', 10) || 30));
           return json(await cached(`stats:${days}`, 600000, () => getStats(env, days)), cors, 0); // sin caché pública
         }
+        if (pathname === '/api/aemet/forecast') {
+          if (!env.AEMET_API_KEY) return json({ error: 'Sin clave AEMET' }, cors, 0, 404);
+          return json(await cached('aemet:fc', 1800000, () => aemetForecast(env)), cors, 900);
+        }
+        if (pathname === '/api/aemet/radar') {
+          if (!env.AEMET_API_KEY) return json({ error: 'Sin clave AEMET' }, cors, 0, 404);
+          const img = await cached('aemet:radar', 300000, () => aemetRadar(env));
+          if (!img) return json({ error: 'Radar no disponible' }, cors, 0, 503);
+          return new Response(img.bytes, { headers: { ...cors, 'Content-Type': img.type, 'Cache-Control': 'public, max-age=300', 'X-Radar': img.code } });
+        }
         if (env.ASSETS && !pathname.startsWith('/api/')) return env.ASSETS.fetch(request); // la web
         if (pathname === '/') return json({ ok: true, endpoints: ['/api/now', '/api/24h', '/api/history', '/api/records', '/api/stats'] }, cors);
         return json({ error: 'No encontrado' }, cors, 0, 404);
@@ -349,6 +359,85 @@ function sameText(a, b) {
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
+}
+
+// ---------------------------------------------------------------------------
+// AEMET OpenData (uso comercial permitido citando la fuente). La clave va en el secreto AEMET_API_KEY
+// y nunca sale del servidor. Cada petición devuelve primero un enlace "datos" que hay que pedir después.
+// ---------------------------------------------------------------------------
+const AEMET = 'https://opendata.aemet.es/opendata/api';
+const AEMET_MUNICIPIO = '21060'; // Punta Umbría (código INE)
+const AEMET_RADARES = ['se', 'sv', 'sa']; // radar regional de Sevilla (se prueba en este orden)
+const DIRS = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SO: 225, O: 270, NO: 315 };
+
+async function aemetGet(env, path) {
+  const r = await fetch(`${AEMET}${path}`, { headers: { api_key: env.AEMET_API_KEY, Accept: 'application/json' } });
+  if (!r.ok) throw new Error(`AEMET ${r.status}`);
+  const meta = await r.json();
+  if (!meta || !meta.datos) throw new Error(`AEMET sin datos: ${meta && meta.descripcion}`);
+  return fetch(meta.datos);
+}
+
+// Texto en ISO-8859-15 (como lo sirve AEMET) a cadena
+function latin1(buf) {
+  const b = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+  return s;
+}
+
+// Predicción horaria del municipio, simplificada: horas locales con viento y racha en nudos,
+// dirección en grados, temperatura y probabilidad de lluvia.
+export function parseAemetHoraria(data) {
+  const p = Array.isArray(data) ? data[0] : data;
+  const out = [];
+  for (const dia of (p && p.prediccion && p.prediccion.dia) || []) {
+    const day = String(dia.fecha).slice(0, 10);
+    const hours = {};
+    const h = (per) => (hours[per] = hours[per] || { t: `${day}T${per}:00` });
+    for (const v of dia.vientoAndRachaMax || []) {
+      if (!v.periodo) continue;
+      const o = h(v.periodo);
+      if (v.velocidad) {
+        o.wind_kt = Math.round((Number(v.velocidad[0]) / 1.852) * 10) / 10;
+        const d = v.direccion && v.direccion[0];
+        o.dir = d in DIRS ? DIRS[d] : null;
+      } else if (v.value !== undefined) o.gust_kt = Math.round((Number(v.value) / 1.852) * 10) / 10;
+    }
+    for (const v of dia.temperatura || []) if (v.periodo) h(v.periodo).temp = Number(v.value);
+    for (const v of dia.estadoCielo || []) if (v.periodo) h(v.periodo).sky = v.descripcion || '';
+    // la probabilidad de lluvia viene por tramos ("0814" = de 08 a 14 h): se reparte a cada hora
+    for (const v of dia.probPrecipitacion || []) {
+      const per = String(v.periodo || '');
+      if (per.length !== 4) continue;
+      const a = Number(per.slice(0, 2)), b = Number(per.slice(2, 4)) || 24;
+      for (const k of Object.keys(hours)) {
+        const n = Number(k);
+        if (b > a ? n >= a && n < b : n >= a || n < b) hours[k].rain_prob = Number(v.value);
+      }
+    }
+    Object.keys(hours).sort().forEach((k) => out.push(hours[k]));
+  }
+  return { source: 'AEMET', hours: out };
+}
+
+async function aemetForecast(env) {
+  const r = await aemetGet(env, `/prediccion/especifica/municipio/horaria/${AEMET_MUNICIPIO}`);
+  return parseAemetHoraria(JSON.parse(latin1(await r.arrayBuffer())));
+}
+
+let radarCode = null;
+async function aemetRadar(env) {
+  for (const code of radarCode ? [radarCode] : AEMET_RADARES) {
+    try {
+      const r = await aemetGet(env, `/red/radar/regional/${code}`);
+      if (!r.ok) continue;
+      const type = r.headers.get('Content-Type') || 'image/gif';
+      if (!type.startsWith('image/')) continue;
+      radarCode = code;
+      return { bytes: await r.arrayBuffer(), type, code };
+    } catch (err) { console.error('Radar AEMET', code, err && err.message); }
+  }
+  return null;
 }
 
 function corsHeaders(request, env) {

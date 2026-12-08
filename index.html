@@ -165,11 +165,13 @@
   <dialog id="radar">
     <form method="dialog"><button class="close" data-i18n-aria="close" aria-label="Cerrar">✕</button></form>
     <h2 data-i18n="rainRadarTitle">Radar de lluvia</h2>
+    <div id="radar-tabs" class="radar-tabs" hidden><button type="button" data-tab="anim" class="on" onclick="radarTab('anim')">▶ RainViewer</button><button type="button" data-tab="aemet" onclick="radarTab('aemet')">AEMET</button></div>
+    <div id="radar-aemet" class="radar-aemet" hidden><img id="radar-aemet-img" alt="Radar AEMET"><p class="note">Fuente: AEMET</p></div>
     <div class="radarbox"><svg id="radar-map" viewBox="0 0 256 256" role="img" aria-label="Radar">
       <g id="radar-base" filter="url(#map-dark)"></g><g id="radar-frames"></g>
       <circle cx="128" cy="128" r="3" class="radar-here"/></svg>
       <span id="radar-time" class="radar-time">--</span></div>
-    <p class="note">Radar: RainViewer · Mapa: <span id="radar-credit">Esri</span> · <a id="radar-ext" href="https://www.rainviewer.com/map.html?loc=37.17,-6.96,7" target="_blank" rel="noopener" class="link">RainViewer ›</a></p>
+    <p id="radar-note" class="note">Radar: RainViewer · Mapa: <span id="radar-credit">Esri</span> · <a id="radar-ext" href="https://www.rainviewer.com/map.html?loc=37.17,-6.96,7" target="_blank" rel="noopener" class="link">RainViewer ›</a></p>
   </dialog>
 </body>
 </html>

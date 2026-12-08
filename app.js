@@ -65,7 +65,7 @@ function nowExtras() {
   const air = r && r.temp_c !== null && r.temp_c !== undefined ? r.temp_c : c ? c.temperature_2m : null;
   const uv = r && r.uv !== null && r.uv !== undefined ? r.uv : c && c.uv_index !== undefined ? c.uv_index : null;
   let rain = null, waveH = null;
-  if (state.meteo && state.meteo.hourly) { const h = state.meteo.hourly; rain = h.precipitation_probability[hourIndex(h.time)]; }
+  rain = fcNow('precipitation_probability');
   let water = null;
   if (state.marine && state.marine.hourly) { const h = state.marine.hourly, i = hourIndex(h.time); waveH = h.wave_height[i]; water = h.sea_surface_temperature ? h.sea_surface_temperature[i] : null; }
   return { air, uv, rain, waveH, water, raining: !!(r && r.rain_rate_mm > 0) };
@@ -636,8 +636,8 @@ function renderCorners() {
   set('c-trend', trend);
   // Previsión dentro de 1 hora
   let fc = null;
-  if (state.meteo && state.meteo.hourly) {
-    const s = hourlySeries(state.meteo, 'wind_speed_10m'), x = now + 3600000;
+  {
+    const s = fcSeries('wind_speed_10m'), x = now + 3600000;
     for (let i = 0; i < s.length - 1; i++) {
       if (x >= s[i].x && x <= s[i + 1].x) {
         const v = s[i].y + ((s[i + 1].y - s[i].y) * (x - s[i].x)) / (s[i + 1].x - s[i].x);
@@ -696,7 +696,7 @@ function renderDay() {
   $('ds-set').style.left = pct(set); $('ds-set').textContent = hhmm(set);
   const hi = hourIndex(state.meteo.hourly.time);
   $('clouds').textContent = `${fmt0(state.meteo.hourly.cloud_cover[hi])}%`;
-  $('rainprob').textContent = `${fmt0(state.meteo.hourly.precipitation_probability[hi])}%`;
+  $('rainprob').textContent = `${fmt0(fcNow('precipitation_probability'))}%`;
 }
 
 function renderWaves() {
@@ -886,6 +886,28 @@ function renderChart() {
   }
 }
 
+// Previsión de viento y lluvia: AEMET (por nuestro servidor) si hay; si no, Open-Meteo.
+const AEMET_KEYS = { wind_speed_10m: 'wind_kt', precipitation_probability: 'rain_prob' };
+function fcSeries(key) {
+  const h = state.aemet && state.aemet.hours;
+  if (h && h.length && AEMET_KEYS[key]) {
+    const s = h.map((o) => ({ x: localToDate(o.t).getTime(), y: o[AEMET_KEYS[key]] })).filter((p) => p.y !== null && p.y !== undefined);
+    if (s.length) return s;
+  }
+  return state.meteo && state.meteo.hourly ? hourlySeries(state.meteo, key) : [];
+}
+// Valor de la hora en curso
+function fcNow(key) {
+  const now = Date.now(), s = fcSeries(key);
+  let v = null;
+  for (const p of s) if (p.x <= now) v = p.y;
+  return v;
+}
+async function loadAemet() {
+  try { state.aemet = await getJSON(`${CONFIG.API}/api/aemet/forecast`, 10000); renderWind(); renderDay(); applyStaticTexts(); }
+  catch (e) { console.warn('Sin previsión AEMET (se usa Open-Meteo)', e); }
+}
+
 function hourlySeries(src, key) {
   return src.hourly.time.map((t, i) => ({ x: localToDate(t).getTime(), y: src.hourly[key][i] })).filter((p) => p.y !== null);
 }
@@ -896,9 +918,9 @@ function openDetail(kind) {
   if (kind === 'wind') {
     title = t('dWind'); yTitle = t('yKnots'); datasets = windDatasets(state.points);
     // Previsión del modelo, en verde discontinuo, hasta 12 h por delante
-    if (state.meteo) {
+    {
       const lim = Date.now() + 12 * 3600000;
-      datasets.push({ id: 'fc', label: t('chWindFc'), data: hourlySeries(state.meteo, 'wind_speed_10m').filter((p) => p.x <= lim), borderColor: '#22c55e', borderDash: [6, 4], borderWidth: 1.6, pointRadius: 0, tension: .3 });
+      datasets.push({ id: 'fc', label: t('chWindFc'), data: fcSeries('wind_speed_10m').filter((p) => p.x <= lim), borderColor: '#22c55e', borderDash: [6, 4], borderWidth: 1.6, pointRadius: 0, tension: .3 });
     }
   } else if (kind === 'temp') {
     title = t('dTemp'); yTitle = '°C';
@@ -915,7 +937,7 @@ function openDetail(kind) {
     title = t('dSky'); yTitle = t('ySky');
     datasets = [
       { label: t('chClouds'), data: hourlySeries(state.meteo, 'cloud_cover'), borderColor: '#94a3b8', pointRadius: 0 },
-      { label: t('chRain'), data: hourlySeries(state.meteo, 'precipitation_probability'), borderColor: '#60a5fa', pointRadius: 0 },
+      { label: t('chRain'), data: fcSeries('precipitation_probability'), borderColor: '#60a5fa', pointRadius: 0 },
     ];
   } else return;
 
@@ -1002,8 +1024,29 @@ function buildTicks() {
 // el satélite de fondo va a zoom 9 para que se vea nítido.
 const RADAR_Z = 7, RADAR_BASE_Z = 9, RADAR_VIEW = 256, RADAR_FRAMES = 6;
 let radarTimer = null, radarLoaded = 0;
+// Pestaña "AEMET": imagen del radar regional de AEMET (por nuestro servidor), si está disponible.
+let aemetRadarOk = null;
+async function setupAemetRadar() {
+  if (aemetRadarOk !== null) return;
+  aemetRadarOk = false;
+  try {
+    const r = await fetch(`${CONFIG.API}/api/aemet/radar`, { method: 'GET', cache: 'no-store' });
+    if (!r.ok) return;
+    $('radar-aemet-img').src = URL.createObjectURL(await r.blob());
+    $('radar-tabs').hidden = false; aemetRadarOk = true;
+  } catch { /* sin AEMET: solo el radar animado */ }
+}
+function radarTab(which) {
+  const aemet = which === 'aemet';
+  $('radar-aemet').hidden = !aemet;
+  document.querySelector('#radar .radarbox').hidden = aemet;
+  $('radar-note').hidden = aemet;
+  document.querySelectorAll('#radar-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === which));
+}
+
 async function openRadar() {
   clearInterval(radarTimer);
+  setupAemetRadar();
   const lr = (CONFIG.LAT * Math.PI) / 180;
   const worldPx = (z) => [((CONFIG.LON + 180) / 360) * 2 ** z * 256, ((1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2) * 2 ** z * 256];
   // Cuadrícula de teselas a zoom z que cubre el cuadro, en unidades del cuadro (px a zoom 7)
@@ -1018,7 +1061,8 @@ async function openRadar() {
   const tiles = grid(RADAR_Z);
   if (!$('radar-base').childElementCount && await imageExists(LOCAL_MAPS.radar))
   { $('radar-base').innerHTML = `<image href="${LOCAL_MAPS.radar}" x="0" y="0" width="${RADAR_VIEW}" height="${RADAR_VIEW}" preserveAspectRatio="none"/>`;
-    $('radar-credit').textContent = 'Sentinel-2 cloudless 2016 by EOX (Copernicus)'; }
+    $('radar-base').removeAttribute('filter'); // dibujo propio, ya viene oscuro
+    $('radar-credit').textContent = 'Natural Earth'; }
   if (!$('radar-base').childElementCount)
     $('radar-base').innerHTML = grid(RADAR_BASE_Z).map(([tx, ty, x, y, w]) => img(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${RADAR_BASE_Z}/${ty}/${tx}`, x, y, w)).join('');
   // La lista de imágenes cambia cada 10 min: no la volvemos a pedir antes
@@ -1182,13 +1226,14 @@ document.addEventListener('DOMContentLoaded', () => {
     openRadar();
   });
   $('radar').addEventListener('close', () => clearInterval(radarTimer));
-  loadNow(); load24h(); loadOpenMeteo(); loadRecords(); loadSponsor();
+  loadNow(); load24h(); loadOpenMeteo(); loadAemet(); loadRecords(); loadSponsor();
   setInterval(loadRecords, 3600000);
   // Con la web en segundo plano o la pantalla apagada no se pide nada; al volver, se pone al día.
   const visible = (fn) => () => { if (!document.hidden) fn(); };
   setInterval(visible(loadNow), CONFIG.NOW_EVERY);
   setInterval(visible(load24h), CONFIG.CHART_EVERY);
   setInterval(visible(loadOpenMeteo), CONFIG.OPENMETEO_EVERY);
+  setInterval(visible(loadAemet), 30 * 60000);
   let hiddenAt = null;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
