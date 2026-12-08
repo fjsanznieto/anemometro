@@ -442,6 +442,21 @@ function tideExtremes(times, levels) {
   return out;
 }
 
+// Nivel de marea interpolado en un instante (y una hora después, para saber hacia dónde va).
+function tideAt(ms) {
+  const { time, sea_level_height_msl: lv } = state.marine.hourly;
+  const xs = time.map((x) => localToDate(x).getTime());
+  const at = (m) => {
+    for (let i = 0; i < xs.length - 1; i++) {
+      if (m >= xs[i] && m <= xs[i + 1] && lv[i] !== null && lv[i + 1] !== null) return lv[i] + ((lv[i + 1] - lv[i]) * (m - xs[i])) / (xs[i + 1] - xs[i]);
+    }
+    return null;
+  };
+  const y = at(ms), next = at(ms + 3600000);
+  if (y === null || next === null) return null;
+  return { y, next, ext: tideExtremes(time, lv) };
+}
+
 function renderTide() {
   if (!state.marine) return;
   const { time, sea_level_height_msl: lv } = state.marine.hourly;
@@ -456,7 +471,8 @@ function renderTide() {
   const min = Math.min(...day), max = Math.max(...day);
   $('tide-fill').style.height = `${max > min ? Math.round(((now - min) / (max - min)) * 100) : 50}%`;
   $('tide-now').textContent = `${fmt1(now)} m`;
-  $('tide-trend').textContent = lv[i + 1] > now ? t('rising') : t('falling');
+  const nx = ext.find((e) => e.t > nowMs);
+  $('tide-trend').textContent = (nx ? nx.high : lv[i + 1] > now) ? t('rising') : t('falling');
   const lbl = (e) => (e ? `${hhmm(e.t)} · ${fmt1(e.h)} m` : '--');
   $('tide-next-high').textContent = lbl(nextHigh);
   $('tide-next-low').textContent = lbl(nextLow);
@@ -565,6 +581,46 @@ const dirStripPlugin = {
   },
 };
 
+// Marca de "ahora" en la gráfica de marea: línea, punto en el nivel actual, flecha hacia donde va
+// y etiquetas de pleamar (P) y bajamar (B).
+const nowMarkPlugin = {
+  id: 'nowMark',
+  afterDatasetsDraw(chart, _args, o) {
+    if (!o || o.x === undefined || o.y === undefined) return;
+    const { ctx, chartArea: area, scales: { x: sx, y: sy } } = chart;
+    const px = sx.getPixelForValue(o.x), py = sy.getPixelForValue(o.y);
+    if (px < area.left || px > area.right) return;
+    ctx.save();
+    // Pleamares y bajamares
+    ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    for (const e of o.ext || []) {
+      const ex = sx.getPixelForValue(e.t.getTime()), ey = sy.getPixelForValue(e.h);
+      if (ex < area.left + 14 || ex > area.right - 14) continue;
+      ctx.fillStyle = '#8a9ab5';
+      ctx.fillText(`${e.high ? o.hi : o.lo} ${hhmm(e.t)}`, ex, e.high ? ey - 8 : ey + 16);
+    }
+    // Línea vertical de ahora
+    ctx.strokeStyle = 'rgba(250,204,21,.7)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(px, area.top); ctx.lineTo(px, area.bottom); ctx.stroke(); ctx.setLineDash([]);
+    // Flecha siguiendo la curva (hacia la siguiente hora)
+    const nx = sx.getPixelForValue(o.x + 3600000), ny = sy.getPixelForValue(o.yNext);
+    // Pendiente de la curva, con el sentido (sube/baja) que marca la próxima pleamar o bajamar.
+    const tilt = Math.max(Math.abs(Math.atan2(ny - py, nx - px)), 0.35);
+    const ang = o.up ? -tilt : tilt;
+    ctx.translate(px, py); ctx.rotate(ang);
+    ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#0b1220'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(12, -8); ctx.lineTo(12, -3); ctx.lineTo(0, -3); ctx.lineTo(0, 3); ctx.lineTo(12, 3); ctx.lineTo(12, 8); ctx.closePath();
+    ctx.stroke(); ctx.fill();
+    ctx.setTransform(chart.currentDevicePixelRatio, 0, 0, chart.currentDevicePixelRatio, 0, 0);
+    ctx.beginPath(); ctx.arc(px, py, 6, 0, 2 * Math.PI); ctx.fillStyle = '#facc15'; ctx.fill(); ctx.stroke();
+    // Texto arriba
+    ctx.font = '800 12px system-ui, sans-serif'; ctx.fillStyle = '#facc15';
+    ctx.textAlign = px > area.right - 90 ? 'right' : px < area.left + 90 ? 'left' : 'center';
+    ctx.fillText(o.label, px, area.top - 8);
+    ctx.restore();
+  },
+};
+
 function windDatasets(points) {
   return [
     { id: 'mean', label: t('chMean'), data: withGaps(points, 'wind_kt'), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.12)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 },
@@ -614,7 +670,7 @@ function hourlySeries(src, key) {
 
 function openDetail(kind) {
   if (!window.Chart) return;
-  let title, datasets, yTitle;
+  let title, datasets, yTitle, tideNow = null;
   if (kind === 'wind') {
     title = t('dWind'); yTitle = t('yKnots'); datasets = windDatasets(state.points);
   } else if (kind === 'temp') {
@@ -624,6 +680,7 @@ function openDetail(kind) {
   } else if (kind === 'tide' && state.marine) {
     title = t('dTide'); yTitle = 'm';
     datasets = [{ label: t('chLevel'), data: hourlySeries(state.marine, 'sea_level_height_msl'), borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,.15)', fill: true, pointRadius: 0, tension: .4 }];
+    tideNow = tideAt(Date.now());
   } else if (kind === 'waves' && state.marine) {
     title = t('dWaves'); yTitle = 'm';
     datasets = [{ label: t('chHeight'), data: hourlySeries(state.marine, 'wave_height'), borderColor: '#38bdf8', pointRadius: 0, tension: .3 }];
@@ -641,7 +698,16 @@ function openDetail(kind) {
   const opts = timeChartOptions({ y: { beginAtZero: kind !== 'tide' && kind !== 'temp', title: { display: true, text: yTitle, color: '#8a9ab5' } } });
   opts.plugins.legend = { display: datasets.length > 1, labels: { color: '#8a9ab5' } };
   if (kind === 'wind') { opts.plugins.dirStrip = { hours: hourlyDirections(state.points) }; opts.layout = { padding: { top: 36 } }; }
-  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts, plugins: [dirStripPlugin] });
+  if (tideNow) {
+    const now = Date.now();
+    Object.assign(opts.scales.x, { min: now - 12 * 3600000, max: now + 36 * 3600000 });
+    const nx = tideNow.ext.find((e) => e.t > now);
+    const up = nx ? nx.high : tideNow.next > tideNow.y;
+    opts.plugins.nowMark = { x: now, up, y: tideNow.y, yNext: tideNow.next, ext: tideNow.ext, hi: t('tideHi'), lo: t('tideLo'),
+      label: `${t('nowWord')} · ${fmt1(tideNow.y)} m ${up ? t('rising') : t('falling')}` };
+    opts.layout = { padding: { top: 22 } };
+  }
+  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts, plugins: [dirStripPlugin, nowMarkPlugin] });
   $('detail').showModal();
 }
 
