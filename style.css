@@ -63,7 +63,13 @@ a { color: var(--wind); }
 .thermo { display: flex; gap: 8px; }
 .temp .vals { min-width: 0; }
 .temp .vals b { font-size: 1.2rem; }
-.temp .vals small { font-size: .62rem; }
+.temp .vals small { font-size: .58rem; }
+.temp .vals .hi b { font-size: 1.3rem; font-weight: 800; }
+.temp .vals .hi small { font-weight: 700; letter-spacing: .04em; }
+.temp .vals .air b, .temp .vals .air small { color: #fb923c; }
+.temp .vals .water b, .temp .vals .water small { color: #38bdf8; }
+.temp .vals .lo b { font-size: .95rem; font-weight: 600; color: var(--muted); }
+.temp .vals .lo { margin-bottom: 5px; }
 .tube { width: 14px; height: 150px; border-radius: 8px; background: #0d1626; border: 2px solid var(--line); position: relative; overflow: hidden; flex: none; }
 #thermo-fill { position: absolute; bottom: 0; left: 0; right: 0; height: 0; background: linear-gradient(#f97316, #38bdf8); transition: height 1s; }
 
@@ -126,14 +132,14 @@ dialog h2 { margin: 0 0 12px; font-size: 1rem; }
 .grid .card.wind .pill.test { background: #854d0e; color: #fef3c7; }
 
 /* Mínima y máxima del día sobre el termómetro */
-.tubewrap { position: relative; width: 100px; height: 150px; flex: none; }
+.tubewrap { position: relative; width: 90px; height: 150px; flex: none; }
 .tubewrap .tube { position: absolute; left: 24px; top: 0; }
 .tticks { position: absolute; left: 0; top: 2px; bottom: 2px; width: 24px; }
 .tticks span { position: absolute; right: 5px; transform: translateY(50%); font-size: .62rem; color: var(--muted); line-height: 1; }
 .tticks span::after { content: ''; position: absolute; right: -5px; top: 50%; width: 4px; border-top: 1px solid var(--line); }
 .tmark { position: absolute; left: 24px; right: 0; height: 0; transition: bottom 1s; }
 .tmark i { position: absolute; left: -3px; width: 24px; height: 0; border-top: 2px solid; }
-.tmark span { position: absolute; left: 22px; top: 0; transform: translateY(-50%); font-size: .68rem; font-weight: 700; white-space: nowrap; line-height: 1; }
+.tmark span { position: absolute; left: 22px; top: 0; transform: translateY(-50%); font-size: .6rem; font-weight: 700; white-space: nowrap; line-height: 1; }
 .tmark.max { color: #fb923c; } .tmark.min { color: #60a5fa; }
 .tmark.rec { color: var(--muted); }
 .tmark.rec i { border-top: 2px dashed; width: 22px; left: -1px; }
