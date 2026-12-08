@@ -490,10 +490,79 @@ function tickClock() {
   $('clock').textContent = new Date().toLocaleString(LOCALE(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TZ });
 }
 
-function share() {
-  const r = state.now && state.now.reading;
-  const txt = r ? `${t('shareNow', { w: fmt1(r.wind_kt), g: fmt1(r.gust_kt), d: cardinal(r.dir) })} ${location.origin}${location.pathname}`
-    : `${t('shareGeneric')} ${location.origin}${location.pathname}`;
+// Imagen para compartir: una tarjeta con lo que se ve en pantalla (ya traducido).
+function makeShareImage() {
+  const W = 1080, H = 1350, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const txt = (id) => ($(id) ? $(id).textContent.trim() : '');
+  const font = (px, w = 600) => `${w} ${px}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+  const center = (s, y, px, color, w) => { g.font = font(px, w); g.fillStyle = color; g.textAlign = 'center'; g.fillText(s, W / 2, y); };
+  // Fondo
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#0b1220'); bg.addColorStop(1, '#111c31');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // Cabecera
+  g.textAlign = 'left'; g.font = font(64, 800); g.fillStyle = '#e2e8f0'; g.fillText('Punta Umbría', 70, 120);
+  g.font = font(36, 500); g.fillStyle = '#8a9ab5'; g.fillText(txt('clock'), 70, 175);
+  g.textAlign = 'right'; g.font = font(110); g.fillText(txt('kite-emoji'), W - 70, 160);
+  // Brújula
+  const cx = W / 2, cy = 515, R = 265;
+  g.lineWidth = 22; g.strokeStyle = '#1e2a44'; g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.stroke();
+  g.font = font(44, 700); g.fillStyle = '#8a9ab5'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const sec = t('sectors');
+  [[0, sec[0]], [90, sec[4]], [180, sec[8]], [270, sec[12]]].forEach(([a, l]) => {
+    const r = R + 48, rad = (a * Math.PI) / 180;
+    g.fillText(l, cx + r * Math.sin(rad), cy - r * Math.cos(rad));
+  });
+  const color = $('wind').style.color || '#38bdf8';
+  const dir = parseFloat(txt('dirdeg'));
+  if (!Number.isNaN(dir)) { // flecha desde el lado de donde viene el viento, apuntando al centro (como en la web)
+    g.save(); g.translate(cx, cy); g.rotate((dir * Math.PI) / 180);
+    g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 24;
+    g.beginPath(); g.moveTo(0, -R + 95); g.lineTo(34, -R + 40); g.lineTo(12, -R + 40); g.lineTo(12, -R - 12); g.lineTo(-12, -R - 12); g.lineTo(-12, -R + 40); g.lineTo(-34, -R + 40); g.closePath(); g.fill();
+    g.restore();
+  }
+  g.textBaseline = 'alphabetic';
+  center(txt('wind'), cy + 50, 200, color, 800);
+  center(t('knots').toUpperCase(), cy + 110, 38, '#8a9ab5', 600);
+  center(`${t('gust')} ${txt('gust')} · ${t('max')} ${txt('maxgust')}`, 910, 46, '#e2e8f0', 600);
+  center(`${txt('dirtxt')} ${txt('dirdeg')} · ${txt('shore')}`, 968, 42, '#cbd5e1', 600);
+  center(txt('beaufort'), 1022, 36, '#8a9ab5', 500);
+  // Fila de datos
+  const items = [[t('air'), txt('air')], [t('water'), txt('water')], [t('tide'), `${txt('tide-now')} ${txt('tide-trend').split(' ')[0]}`], [t('sunset'), txt('sunset')]];
+  items.forEach(([label, val], i) => {
+    const x = 70 + i * ((W - 140) / 4) + (W - 140) / 8;
+    g.textAlign = 'center'; g.font = font(54, 700); g.fillStyle = '#e2e8f0'; g.fillText(val, x, 1110);
+    g.font = font(28, 600); g.fillStyle = '#8a9ab5'; g.fillText(label.toUpperCase(), x, 1150);
+  });
+  // Pie
+  g.fillStyle = '#1e2a44'; g.fillRect(0, H - 140, W, 140);
+  g.textAlign = 'left'; g.font = font(34, 600); g.fillStyle = '#cbd5e1'; g.fillText(txt('status'), 70, H - 80);
+  g.font = font(30, 500); g.fillStyle = '#38bdf8'; g.fillText(`${location.host}${location.pathname}`, 70, H - 35);
+  if (!$('test-banner').hidden) { g.textAlign = 'center'; g.font = font(40, 800); g.fillStyle = '#facc15'; g.fillText(t('test'), W / 2, 260); }
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), 'image/png'));
+}
+
+async function share() {
+  const url = `${location.origin}${location.pathname}`;
+  const txt = `${t('shareNow', { w: $('wind').textContent, g: $('gust').textContent, d: $('dirtxt').textContent })} ${url}`;
+  try {
+    const blob = await makeShareImage();
+    const file = new File([blob], 'viento-punta-umbria.png', { type: 'image/png' });
+    // Móvil: abre el menú de compartir del sistema (WhatsApp, Telegram…) con la imagen
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], text: txt });
+      return;
+    }
+    // Ordenador: descarga la imagen para adjuntarla, y abre WhatsApp con el texto
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; // ha cancelado
+    console.warn('Compartir imagen', e);
+  }
   window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
 }
 
