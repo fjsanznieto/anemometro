@@ -89,9 +89,12 @@ function supRating(wind, gust, dir) {
   const offshore = sr !== null && (sr.k === 'off' || sr.k === 'sideoff');
   if (offshore && wind >= 6) return { e: '⚠️', t: t('sOffshore') };
   if (wind >= 14 || g >= 18) return { e: '⛔', t: t('sTooWindy') };
-  if (x.waveH !== null && x.waveH >= 1) return { e: '😟', t: t('sWaves') };
+  const wh = x.waveH ?? 0;
+  if (wh >= 1) return { e: '😟', t: t('sWaves') };
+  if (wh >= 0.5) return { e: '😬', t: t('sChop') };
   if (wind >= 9 || g >= 13) return { e: '😬', t: t('sExpert') };
   if (wind >= 5) return { e: '🙂', t: t('sOk') };
+  if (wh >= 0.3) return { e: '🙂', t: t('sSmallWaves') };
   return { e: '😀', t: t('sFlat') };
 }
 // Surf: hacen falta olas (mejor con periodo largo) y viento flojo o de tierra, que las deja limpias.
