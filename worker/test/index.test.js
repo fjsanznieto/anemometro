@@ -26,3 +26,9 @@ test('la dirección media cruza bien el norte (350° y 10° → 0°)', () => {
   assert.equal(p.wind_kt, 10);
   assert.equal(p.gust_kt, 15);
 });
+
+test('acepta coma decimal', () => {
+  const r = parseReading({ windspeedmph: '10,00', winddir: '180', tempf: '50,0' }, 0);
+  assert.equal(r.wind_kt, 8.7);
+  assert.equal(r.temp_c, 10);
+});

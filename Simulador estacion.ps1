@@ -14,6 +14,9 @@ param(
     [switch]$Calm = $false
 )
 
+# Números siempre con punto decimal, como la estación real (Windows en español usaría coma).
+[System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+
 if ([string]::IsNullOrWhiteSpace($PassKey)) {
     Write-Host "Falta la PASSKEY: usa -PassKey <clave> o define `$env:STATION_PASSKEY" -ForegroundColor Red
     exit 1

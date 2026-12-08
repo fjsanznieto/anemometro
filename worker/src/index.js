@@ -90,7 +90,8 @@ async function ingest(request, env) {
 export function parseReading(f, ts) {
   const num = (v) => {
     if (v === undefined || v === null || v === '') return null;
-    const n = Number(v);
+    // Acepta coma decimal (PowerShell en Windows en español escribe "15,23").
+    const n = Number(String(v).trim().replace(',', '.'));
     return Number.isFinite(n) ? n : null;
   };
   const inRange = (v, lo, hi) => (v !== null && v >= lo && v <= hi ? v : null);
