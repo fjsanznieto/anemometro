@@ -74,7 +74,7 @@ a { color: var(--wind); }
 .tidebox .hl span { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .9rem; }
 .tidebox .now b { font-size: 1.2rem; }
 #tide-trend { color: var(--wind); font-weight: 800; white-space: nowrap; }
-.tide-arrow { font-size: 1.6em; line-height: 0; vertical-align: -0.12em; }
+.tide-arrow { display: inline-block; font-size: 2.6em; line-height: 1; vertical-align: middle; }
 
 /* Día */
 .day { grid-area: day; }
