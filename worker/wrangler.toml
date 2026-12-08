@@ -21,3 +21,21 @@ crons = ["15 3 * * *"]
 # Guarda los avisos del servidor para verlos en Cloudflare (Workers → punta-umbria-windts → Logs).
 [observability]
 enabled = true
+
+# Límites por IP (por minuto). La web pide ~13 veces por minuto; la estación, 12.
+# Margen amplio porque muchos móviles comparten IP (operadoras).
+[[ratelimits]]
+name = "READ_LIMITER"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 300
+  period = 60
+
+[[ratelimits]]
+name = "INGEST_LIMITER"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
+# Secretos opcionales (no van aquí): INGEST_TOKEN, STATION_IPS
