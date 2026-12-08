@@ -74,7 +74,7 @@ Problemas detectados que conviene saber:
 
 ### Valoración para kite (emoticono en el anemómetro)
 Reglas en `app.js` (objeto `KITE`, fácil de ajustar): < 8 kt 😴 · 8–12 🙂 justo · 13–24 😀 buenas · 25–31 😬 solo expertos ·
-> 31 kt o racha > 38 ⛔ · racha − media > 12 😟 muy racheado · viento de tierra (290°–70°, pasando por el norte) ⚠️ peligroso.
+> 31 kt o racha > 38 ⛔ · racha − media > 12 😟 muy racheado · viento de tierra (side-offshore u offshore) ⚠️ peligroso. Bajo la dirección se indica onshore / side-onshore / sideshore / side-offshore / offshore respecto a la playa, que mira al SSO (BEACH_FACING = 200° en app.js): hasta 30° de diferencia onshore, 67,5° side-on, 112,5° sideshore, 150° side-off, más offshore.
 Sector de viento de tierra supuesto por la orientación de la playa (mira al SSO): **pendiente de que Javi lo confirme**.
 
 ## 5. Diseño (boceto del 7 feb 2026)
