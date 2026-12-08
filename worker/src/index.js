@@ -5,6 +5,9 @@
 //          GET /api/24h           → medias por minuto de las últimas 24 h (?step=5 agrupa de 5 en 5 min)
 //          GET /api/history       → medias por minuto entre ?from= y ?to= (ms UTC, máx. 7 días)
 //          GET /api/records       → temperatura mínima y máxima de siempre (medias por minuto)
+//          POST /api/hit          ← estadísticas anónimas de uso (la web, con sendBeacon)
+//          GET /api/stats         → resumen de uso de los últimos ?days= días (máx. 400)
+//          GET (resto)            → la web (ficheros estáticos), si el Worker la sirve
 //
 // Guarda: lecturas brutas 48 h (tabla readings) y medias por minuto para siempre (tabla minutes).
 // Configuración: secreto STATION_PASSKEY, variable ALLOWED_ORIGINS, base de datos DB.
@@ -47,12 +50,16 @@ export default {
 
     const ip = request.headers.get('CF-Connecting-IP') || 'local';
     try {
+      if (request.method === 'POST' && new URL(request.url).pathname === '/api/hit') {
+        if (await overLimit(env.READ_LIMITER, ip)) return new Response(null, { status: 204, headers: cors });
+        return await recordHit(request, env, cors);
+      }
       if (request.method === 'POST') {
         if (await overLimit(env.INGEST_LIMITER, ip)) return new Response('Too Many Requests', { status: 429 });
         return await ingest(request, env, ip);
       }
 
-      if (request.method === 'GET') {
+      if (request.method === 'GET' || request.method === 'HEAD') {
         const { pathname, searchParams } = new URL(request.url);
         if (pathname.startsWith('/api/') && (await overLimit(env.READ_LIMITER, ip))) {
           return json({ error: 'Demasiadas peticiones' }, cors, 0, 429);
@@ -64,7 +71,12 @@ export default {
         }
         if (pathname === '/api/history') return json(await getHistory(env, searchParams), cors, 60);
         if (pathname === '/api/records') return json(await cached('records', 600000, () => getRecords(env)), cors, 600);
-        if (pathname === '/') return json({ ok: true, endpoints: ['/api/now', '/api/24h', '/api/history', '/api/records'] }, cors);
+        if (pathname === '/api/stats') {
+          const days = Math.max(1, Math.min(400, parseInt(searchParams.get('days') || '30', 10) || 30));
+          return json(await cached(`stats:${days}`, 600000, () => getStats(env, days)), cors, 600);
+        }
+        if (env.ASSETS && !pathname.startsWith('/api/')) return env.ASSETS.fetch(request); // la web
+        if (pathname === '/') return json({ ok: true, endpoints: ['/api/now', '/api/24h', '/api/history', '/api/records', '/api/stats'] }, cors);
         return json({ error: 'No encontrado' }, cors, 0, 404);
       }
 
@@ -81,6 +93,8 @@ export default {
     console.log('Limpieza: borradas', res.meta && res.meta.changes, 'lecturas brutas');
     // Récords de temperatura: solo mira los 2 últimos días (no recorre todo el histórico cada vez).
     await refreshRecords(env, Date.now() - 2 * 86400000);
+    // Estadísticas de uso: se guardan 400 días
+    await env.DB.prepare('DELETE FROM visits WHERE ts < ?').bind(Date.now() - 400 * 86400000).run();
   },
 };
 
@@ -326,7 +340,7 @@ function corsHeaders(request, env) {
   const h = { Vary: 'Origin' };
   if (origin && allowed.includes(origin)) {
     h['Access-Control-Allow-Origin'] = origin;
-    h['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+    h['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
     h['Access-Control-Allow-Headers'] = 'Content-Type';
   }
   return h;
@@ -387,4 +401,75 @@ async function getRecords(env) {
     rec = await readRecords(env);
   }
   return { temp_min: rec.temp_min || null, temp_max: rec.temp_max || null };
+}
+
+// ---------------------------------------------------------------------------
+// Estadísticas de uso (anónimas: sin cookies, sin IP, sin identificadores)
+// ---------------------------------------------------------------------------
+const BOT_RE = /bot|crawl|spider|slurp|headless|lighthouse|preview|monitor|curl|wget|python|node-fetch/i;
+const clip = (v, n) => (typeof v === 'string' && v ? v.slice(0, n) : null);
+
+// Limpia lo que manda la web: solo se guardan valores conocidos y cortos.
+export function cleanHit(body, cf = {}) {
+  const kind = ['visit', 'ad_view', 'ad_click'].includes(body.k) ? body.k : null;
+  if (!kind) return null;
+  const secs = Number(body.s);
+  let ref = null;
+  try { ref = body.r ? new URL(body.r).hostname.replace(/^www\./, '').slice(0, 60) : null; } catch { ref = null; }
+  return {
+    kind,
+    first: body.f ? 1 : 0,
+    seconds: kind === 'visit' && Number.isFinite(secs) ? Math.max(0, Math.min(4 * 3600, Math.round(secs))) : null,
+    country: clip(cf.country, 2),
+    region: clip(cf.region, 40),
+    lang: /^[a-z]{2}$/.test(body.l || '') ? body.l : null,
+    device: ['movil', 'tablet', 'ordenador'].includes(body.d) ? body.d : null,
+    app: body.a ? 1 : 0,
+    referrer: ref,
+    host: clip(body.h, 60),
+    item: kind === 'visit' ? null : clip(body.i, 60),
+  };
+}
+
+async function recordHit(request, env, cors) {
+  const ok = new Response(null, { status: 204, headers: cors });
+  if (BOT_RE.test(request.headers.get('User-Agent') || '')) return ok;
+  let body;
+  try { body = JSON.parse((await request.text()).slice(0, 2000)); } catch { return ok; }
+  const h = cleanHit(body, request.cf || {});
+  if (!h) return ok;
+  await env.DB.prepare(
+    `INSERT INTO visits (ts, kind, first, seconds, country, region, lang, device, app, referrer, host, item)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).bind(Date.now(), h.kind, h.first, h.seconds, h.country, h.region, h.lang, h.device, h.app, h.referrer, h.host, h.item).run();
+  return ok;
+}
+
+async function getStats(env, days) {
+  const since = Date.now() - days * 86400000;
+  const all = (sql) => env.DB.prepare(sql).bind(since).all().then((r) => r.results || []);
+  // Día y hora en hora de España (aprox.: UTC+1; en verano el pico sale una hora antes)
+  const [byDay, totals, countries, regions, langs, devices, refs, hours, ads] = await Promise.all([
+    all(`SELECT date((ts + 3600000) / 1000, 'unixepoch') AS day, SUM(first) AS visits, SUM(COALESCE(seconds, 0)) AS seconds
+         FROM visits WHERE kind = 'visit' AND ts >= ? GROUP BY day ORDER BY day`),
+    all(`SELECT SUM(first) AS visits, SUM(COALESCE(seconds, 0)) AS seconds, SUM(CASE WHEN first = 1 AND app = 1 THEN 1 ELSE 0 END) AS app_visits
+         FROM visits WHERE kind = 'visit' AND ts >= ?`),
+    all(`SELECT country AS k, SUM(first) AS n FROM visits WHERE kind = 'visit' AND ts >= ? GROUP BY k ORDER BY n DESC LIMIT 10`),
+    all(`SELECT region AS k, SUM(first) AS n FROM visits WHERE kind = 'visit' AND ts >= ? AND country = 'ES' GROUP BY k ORDER BY n DESC LIMIT 10`),
+    all(`SELECT lang AS k, SUM(first) AS n FROM visits WHERE kind = 'visit' AND ts >= ? GROUP BY k ORDER BY n DESC LIMIT 10`),
+    all(`SELECT device AS k, SUM(first) AS n FROM visits WHERE kind = 'visit' AND ts >= ? GROUP BY k ORDER BY n DESC`),
+    all(`SELECT referrer AS k, SUM(first) AS n FROM visits WHERE kind = 'visit' AND ts >= ? GROUP BY k ORDER BY n DESC LIMIT 10`),
+    all(`SELECT CAST(strftime('%H', (ts + 3600000) / 1000, 'unixepoch') AS INTEGER) AS k, SUM(first) AS n
+         FROM visits WHERE kind = 'visit' AND ts >= ? GROUP BY k ORDER BY k`),
+    all(`SELECT item AS k, SUM(kind = 'ad_view') AS views, SUM(kind = 'ad_click') AS clicks
+         FROM visits WHERE kind IN ('ad_view', 'ad_click') AND ts >= ? GROUP BY k ORDER BY views DESC`),
+  ]);
+  const t = totals[0] || {};
+  return {
+    days, since,
+    visits: t.visits || 0,
+    avg_seconds: t.visits ? Math.round((t.seconds || 0) / t.visits) : 0,
+    app_share: t.visits ? Math.round(((t.app_visits || 0) / t.visits) * 100) : 0,
+    by_day: byDay, countries, regions_es: regions, langs, devices, referrers: refs, hours, ads,
+  };
 }

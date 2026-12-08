@@ -1,0 +1,20 @@
+{
+  "_ayuda": "Anuncios de patrocinadores. 'enabled': false = no se ven (salvo con ?anuncio=1 para probar). Cada anunciante: name, text por idioma, url (web o https://wa.me/34...), logo (fichero en sponsors/), from/to (fechas AAAA-MM-DD de la campaña).",
+  "enabled": false,
+  "sponsors": [
+    {
+      "name": "Ejemplo Kite School",
+      "text": {
+        "es": "Clases y alquiler de material en Punta Umbría. ¡Reserva por WhatsApp!",
+        "en": "Kite lessons and gear rental in Punta Umbría. Book on WhatsApp!",
+        "fr": "Cours de kite et location de matériel à Punta Umbría. Réservez sur WhatsApp !",
+        "de": "Kitekurse und Materialverleih in Punta Umbría. Per WhatsApp buchen!",
+        "pt": "Aulas de kite e aluguer de material em Punta Umbría. Reserva pelo WhatsApp!"
+      },
+      "url": "#",
+      "logo": "sponsors/ejemplo.svg",
+      "from": "2026-01-01",
+      "to": "2030-12-31"
+    }
+  ]
+}

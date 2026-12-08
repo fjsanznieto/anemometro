@@ -1,8 +1,10 @@
 // Viento Punta Umbría: lee el servidor propio (estación) y Open-Meteo (marea, agua, olas, cielo, respaldo).
 'use strict';
 
+const WORKER_URL = 'https://punta-umbria-windts.javisanz-984.workers.dev';
 const CONFIG = {
-  API: 'https://punta-umbria-windts.javisanz-984.workers.dev',
+  // Desde GitHub Pages o en local se usa el servidor; si la web la sirve el propio Worker, su misma dirección.
+  API: /(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname) ? WORKER_URL : location.origin,
   LAT: 37.17, LON: -6.96, TZ: 'Europe/Madrid',
   NOW_EVERY: 5000,          // dato actual
   CHART_EVERY: 60000,       // gráfica 24 h
@@ -90,7 +92,7 @@ async function load24h() {
 // Versión nueva de la web: mira cada minuto (y al volver a la app) si los ficheros de la web han cambiado.
 // Usa solo las cabeceras (ETag / Last-Modified), así no se descarga nada; si no las hay, compara el contenido.
 // Si algo ha cambiado (se ha publicado una versión), recarga la página sola.
-const WEB_FILES = ['index.html', 'app.js', 'i18n.js', 'style.css'];
+const WEB_FILES = ['index.html', 'app.js', 'i18n.js', 'style.css', 'sponsors.json'];
 let webFingerprint = null;
 async function fileSignature(f) {
   try {
@@ -116,6 +118,68 @@ async function checkNewVersion() {
     sessionStorage.setItem('reloadedAt', String(Date.now()));
     location.reload();
   } catch (e) { /* sin conexión: ya se mirará luego */ }
+}
+
+// ---------------------------------------------------------------------------
+// Estadísticas de uso anónimas: sin cookies ni identificadores. Al ocultar la web se envía
+// cuánto tiempo ha estado a la vista, el idioma, el tipo de aparato y de qué web venía.
+// El país lo añade el servidor. Sirve para enseñar el uso de la web a los anunciantes.
+// ---------------------------------------------------------------------------
+const track = { shownAt: document.hidden ? null : Date.now(), first: true };
+function deviceKind() {
+  const ua = navigator.userAgent;
+  if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'tablet';
+  return /Mobi|iPhone|Android/i.test(ua) ? 'movil' : 'ordenador';
+}
+function sendHit(data) {
+  if (new URLSearchParams(location.search).has('nostats')) return;
+  const body = JSON.stringify({
+    ...data, l: LANG, d: deviceKind(), h: location.host,
+    a: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? 1 : 0,
+    r: document.referrer && !document.referrer.startsWith(location.origin) ? document.referrer : '',
+  });
+  try { navigator.sendBeacon(`${CONFIG.API}/api/hit`, new Blob([body], { type: 'text/plain' })); } catch { /* sin red */ }
+}
+function visitSegmentEnd() {
+  if (track.shownAt === null) return;
+  const s = (Date.now() - track.shownAt) / 1000;
+  track.shownAt = null;
+  if (s < 1 && !track.first) return;
+  sendHit({ k: 'visit', f: track.first ? 1 : 0, s });
+  track.first = false;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) visitSegmentEnd(); else if (track.shownAt === null) track.shownAt = Date.now();
+});
+window.addEventListener('pagehide', visitSegmentEnd);
+
+// ---------------------------------------------------------------------------
+// Patrocinadores (sponsors.json). Se ven si 'enabled' es true, o con ?anuncio=1 para probar.
+// ---------------------------------------------------------------------------
+async function loadSponsor() {
+  const preview = new URLSearchParams(location.search).get('anuncio') === '1';
+  let cfg;
+  try { cfg = await getJSON('sponsors.json'); } catch { return; }
+  if (!cfg || !(cfg.enabled || preview)) return;
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ });
+  const list = (cfg.sponsors || []).filter((s) => (!s.from || s.from <= today) && (!s.to || s.to >= today));
+  if (!list.length) return;
+  const sp = list[Math.floor(Math.random() * list.length)]; // si hay varios, se turnan
+  const el = $('sponsor');
+  state.sponsor = sp;
+  el.href = sp.url || '#';
+  $('sp-logo').src = sp.logo || '';
+  $('sp-name').textContent = sp.name;
+  el.hidden = false;
+  renderSponsorText();
+  if (!preview) {
+    sendHit({ k: 'ad_view', i: sp.name });
+    el.addEventListener('click', () => sendHit({ k: 'ad_click', i: sp.name }));
+  }
+}
+function renderSponsorText() {
+  const sp = state.sponsor;
+  if (sp) $('sp-text').textContent = (sp.text && (sp.text[LANG] || sp.text.es)) || '';
 }
 
 async function loadRecords() {
@@ -589,7 +653,7 @@ function setupLang() {
     try { localStorage.setItem('lang', LANG); } catch { /* modo privado */ }
     applyStaticTexts();
     if (state.chart) { state.chart.destroy(); state.chart = null; }
-    tickClock(); renderWind(); renderTemp(); renderTide(); renderDay(); renderWaves(); renderChart();
+    tickClock(); renderWind(); renderTemp(); renderTide(); renderDay(); renderWaves(); renderChart(); renderSponsorText();
   });
 }
 
@@ -601,7 +665,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter') openDetail(el.dataset.detail); });
   });
   $('share').addEventListener('click', share);
-  loadNow(); load24h(); loadOpenMeteo(); loadRecords();
+  loadNow(); load24h(); loadOpenMeteo(); loadRecords(); loadSponsor();
   setInterval(loadRecords, 3600000);
   setInterval(loadNow, CONFIG.NOW_EVERY);
   setInterval(load24h, CONFIG.CHART_EVERY);

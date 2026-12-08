@@ -2,6 +2,13 @@ name = "punta-umbria-windts"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
+# La web también se sirve desde aquí (copia de la de GitHub Pages; el workflow copia los ficheros a public/).
+# El Worker atiende primero la API, la dirección de la estación y la raíz (la estación envía a "/").
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/in/*", "/"]
+
 # Webs que pueden leer los datos (separadas por comas).
 [vars]
 ALLOWED_ORIGINS = "https://fjsanznieto.github.io,http://localhost:8080,http://127.0.0.1:8080"

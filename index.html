@@ -49,6 +49,14 @@
       <div id="kite" class="kite" data-i18n-title="kiteTitle" title="Condiciones para kite"><span id="kite-emoji">·</span></div>
     </section>
 
+    <!-- Patrocinador (solo si sponsors.json lo activa, o con ?anuncio=1 para probar) -->
+    <a id="sponsor" class="card sponsor" hidden target="_blank" rel="noopener sponsored">
+      <span class="sp-tag" data-i18n="sponsor">Patrocinador</span>
+      <img id="sp-logo" alt="" width="48" height="48">
+      <span class="sp-body"><b id="sp-name"></b><span id="sp-text"></span></span>
+      <span class="sp-go">›</span>
+    </a>
+
     <!-- Termómetro -->
     <section class="card temp" data-detail="temp" tabindex="0" data-i18n-aria="temperatures" aria-label="Temperaturas">
       <h2 data-i18n="temperature">Temperatura</h2>
@@ -126,6 +134,7 @@
   <footer>
     <button id="share" class="btn" data-i18n="share">Compartir por WhatsApp</button>
     <p id="footer-text">Estación propia en Punta Umbría · Marea, agua, olas y previsión: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (modelo, no apto para navegación)</p>
+    <p class="small"><a href="stats.html" data-i18n="statsLink">Estadísticas de uso</a> · <span data-i18n="privacy">Estadísticas anónimas, sin cookies</span></p>
   </footer>
 
   <dialog id="detail">
