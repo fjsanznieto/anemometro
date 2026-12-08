@@ -357,6 +357,7 @@ function renderWind() {
   if (st && st.reading && st.online) renderTemp();
   const warn = st && st.quality && st.quality.issues && st.quality.issues.includes('racha_menor_que_media');
   $('gust').title = warn ? t('gustWarn') : '';
+  renderCorners();
 }
 
 function todayPoints() {
@@ -518,8 +519,6 @@ function renderTemp() {
     ['t-rmax', rMax !== null && (tMax === null || rMax > tMax) ? rMax : null, `${t('rec')} ${fmt1(rMax)}°`],
     ['t-rmin', rMin !== null && (tMin === null || rMin < tMin) ? rMin : null, `${t('rec')} ${fmt1(rMin)}°`],
   ];
-  if (tMax !== null && rMax !== null && tMax >= rMax) marks[0][2] += ' ★';
-  if (tMin !== null && rMin !== null && tMin <= rMin) marks[1][2] += ' ★';
   const H = 150, GAP = 12; // alto del tubo en px y separación mínima entre textos
   const shown = [];
   for (const [id, val, txt] of marks) {
@@ -613,6 +612,53 @@ function twilightMs(date) {
   return (ha(-6) - ha(-0.833)) * 4 * 60000;
 }
 
+// Cuatro esquinas de la brújula: tendencia, previsión a 3 h, marea y luz
+function renderCorners() {
+  const set = (id, html) => { const el = $(id); el.hidden = !html; el.innerHTML = html || ''; };
+  const now = Date.now();
+  // Tendencia: media de los últimos 10 min frente a la de hace 30-40 min (solo con datos reales)
+  let trend = null;
+  const st = state.now;
+  if (st && st.online && state.points.length) {
+    const ts = (p) => new Date(p.t).getTime();
+    const L = ts(state.points[state.points.length - 1]);
+    const avg = (a, b) => { const v = state.points.filter((p) => ts(p) > L - a && ts(p) <= L - b).map((p) => p.wind_kt); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+    const a = avg(10 * 60000, 0), b = avg(40 * 60000, 30 * 60000);
+    if (now - L < 15 * 60000 && a !== null && b !== null) {
+      const d = Math.round(a - b);
+      trend = d >= 2 ? `<span class="up">↗ +${d}</span>` : d <= -2 ? `<span class="down">↘ ${d}</span>` : '<span class="flat">→</span>';
+    }
+  }
+  set('c-trend', trend);
+  // Previsión dentro de 3 horas
+  let fc = null;
+  if (state.meteo && state.meteo.hourly) {
+    const s = hourlySeries(state.meteo, 'wind_speed_10m'), x = now + 3 * 3600000;
+    for (let i = 0; i < s.length - 1; i++) {
+      if (x >= s[i].x && x <= s[i + 1].x) {
+        const v = s[i].y + ((s[i + 1].y - s[i].y) * (x - s[i].x)) / (s[i + 1].x - s[i].x);
+        fc = `🔮 <span style="color:${windColor(v)}">${Math.round(v)}</span>`; break;
+      }
+    }
+  }
+  set('c-fc', fc);
+  // Marea
+  let tide = null;
+  if (state.marine && state.marine.hourly && state.marine.hourly.sea_level_height_msl) {
+    const td = tideAt(now);
+    if (td) tide = `🌊${td.next >= td.y ? '↑' : '↓'} ${fmt1(td.y)}`;
+  }
+  set('c-tide', tide);
+  // Luz
+  let light = null;
+  if (state.light) {
+    const m = Math.max(0, Math.round(state.light.ms / 60000));
+    const d = m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}'`;
+    light = `${state.light.day ? '☀️' : '🌙'} ${d}`;
+  }
+  set('c-light', light);
+}
+
 function renderDay() {
   const m = moonPhase();
   $('moon').textContent = `${Math.round(m.illum * 100)}%`;
@@ -633,6 +679,8 @@ function renderDay() {
   if (now >= rise && now < dusk) txt = t('daylightLeft', { d: dur(dusk - now) });
   else txt = nextRise ? t('sunriseIn', { d: dur(nextRise - now) }) : t('night');
   $('daylight').innerHTML = txt;
+  state.light = now >= rise && now < dusk ? { day: true, ms: dusk - now } : nextRise ? { day: false, ms: nextRise - now } : null;
+  renderCorners();
   $('daylight').title = t('daylightTotal', { d: dur(d.daylight_duration[0] * 1000) });
   const midnight = localToDate(d.sunrise[0].slice(0, 10) + 'T00:00');
   const pct = (t) => `${Math.max(0, Math.min(100, ((t - midnight) / 864000)))}%`;
