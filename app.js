@@ -498,17 +498,60 @@ function renderWaves() {
 // ---------------------------------------------------------------------------
 const AXIS = { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8a9ab5', font: { size: 10 } } };
 
+// Corta la línea donde faltan datos (más de 15 min sin puntos) en vez de unirla con una recta.
+function withGaps(points, key) {
+  const out = [];
+  points.forEach((p, i) => {
+    if (i && p.t - points[i - 1].t > 15 * 60000) out.push({ x: points[i - 1].t + 60000, y: null });
+    out.push({ x: p.t, y: p[key], dir: p.dir });
+  });
+  return out;
+}
+
+// Dirección media de cada hora (media de vectores, para que 350° y 10° den norte) y fuerza media.
+function hourlyDirections(points) {
+  const by = new Map();
+  for (const p of points) {
+    if (p.dir === null || p.dir === undefined) continue;
+    const h = Math.floor(p.t / 3600000);
+    const b = by.get(h) || { u: 0, v: 0, kt: 0, n: 0 };
+    const rad = (p.dir * Math.PI) / 180;
+    b.u += Math.sin(rad); b.v += Math.cos(rad); b.kt += p.wind_kt || 0; b.n++;
+    by.set(h, b);
+  }
+  return [...by].map(([h, b]) => ({ t: h * 3600000 + 1800000, dir: (Math.round((Math.atan2(b.u, b.v) * 180) / Math.PI) + 360) % 360, kt: b.kt / b.n }));
+}
+
+// Franja de flechas de dirección encima de la gráfica: una por hora, del color de la fuerza,
+// apuntando hacia donde va el viento (como en la brújula), con el nombre (OSO, N…) debajo.
+const dirStripPlugin = {
+  id: 'dirStrip',
+  afterDatasetsDraw(chart, _args, opts) {
+    const hours = opts && opts.hours;
+    if (!hours || !hours.length) return;
+    const { ctx, chartArea: area, scales: { x } } = chart;
+    const pxPerHour = x.getPixelForValue(3600000) - x.getPixelForValue(0);
+    const every = pxPerHour >= 30 ? 1 : pxPerHour >= 14 ? 3 : 6; // cada cuántas horas se escribe el nombre
+    ctx.save();
+    ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const hd of hours) {
+      const px = x.getPixelForValue(hd.t);
+      if (px < area.left - 2 || px > area.right + 2) continue;
+      const cy = area.top - 26;
+      ctx.save(); ctx.translate(px, cy); ctx.rotate(((hd.dir + 180) * Math.PI) / 180);
+      ctx.fillStyle = windColor(hd.kt);
+      ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5.5, 0); ctx.lineTo(1.8, 0); ctx.lineTo(1.8, 8); ctx.lineTo(-1.8, 8); ctx.lineTo(-1.8, 0); ctx.lineTo(-5.5, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      if (Math.floor(hd.t / 3600000) % every === 0) { ctx.fillStyle = '#8a9ab5'; ctx.fillText(cardinal(hd.dir), px, area.top - 14); }
+    }
+    ctx.restore();
+  },
+};
+
 function windDatasets(points) {
-  const top = Math.max(10, ...points.map((p) => p.gust_kt)) + 3;
   return [
-    { id: 'mean', label: t('chMean'), data: points.map((p) => ({ x: p.t, y: p.wind_kt })), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.12)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 },
-    { id: 'gust', label: t('chGust'), data: points.map((p) => ({ x: p.t, y: p.gust_kt })), borderColor: '#fb923c', tension: .3, borderWidth: 1.2, pointRadius: 0 },
-    { // Flechas de dirección, una por hora
-      id: 'dir', label: t('chDir'), type: 'scatter',
-      data: points.filter((p, i) => i % 12 === 0).map((p) => ({ x: p.t, y: top, dir: p.dir })),
-      pointStyle: 'triangle', pointRadius: 6, backgroundColor: '#cbd5e1', borderWidth: 0,
-      pointRotation: (ctx) => (ctx.raw ? ctx.raw.dir + 180 : 0),
-    },
+    { id: 'mean', label: t('chMean'), data: withGaps(points, 'wind_kt'), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,.12)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 },
+    { id: 'gust', label: t('chGust'), data: withGaps(points, 'gust_kt'), borderColor: '#fb923c', tension: .3, borderWidth: 1.2, pointRadius: 0 },
   ];
 }
 
@@ -520,7 +563,7 @@ function timeChartOptions(extra = {}) {
       legend: { display: false },
       tooltip: { callbacks: {
         title: (items) => (items.length ? hhmm(new Date(items[0].parsed.x)) : ''),
-        label: (it) => (it.dataset.id === 'dir' ? `${t('chDir')} ${cardinal(it.raw.dir)} ${it.raw.dir}°` : `${it.dataset.label}: ${fmt1(it.parsed.y)}`),
+        label: (it) => `${it.dataset.label}: ${fmt1(it.parsed.y)}${it.dataset.id === 'mean' && it.raw.dir !== undefined && it.raw.dir !== null ? ` · ${cardinal(it.raw.dir)} ${it.raw.dir}°` : ''}`,
       } },
     },
     scales: {
@@ -536,12 +579,15 @@ function renderChart() {
   const now = Date.now();
   if (state.chart) {
     state.chart.data.datasets.forEach((d, i) => { d.data = ds[i].data; });
+    state.chart.options.plugins.dirStrip.hours = hourlyDirections(state.points);
     Object.assign(state.chart.options.scales.x, { min: now - 86400000, max: now });
     state.chart.update('none');
   } else {
     const opts = timeChartOptions({ y: { title: { display: true, text: t('yKnots'), color: '#8a9ab5' } } });
     Object.assign(opts.scales.x, { min: now - 86400000, max: now });
-    state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: opts });
+    opts.plugins.dirStrip = { hours: hourlyDirections(state.points) };
+    opts.layout = { padding: { top: 36 } };
+    state.chart = new Chart($('chart24'), { type: 'line', data: { datasets: ds }, options: opts, plugins: [dirStripPlugin] });
   }
 }
 
@@ -576,8 +622,9 @@ function openDetail(kind) {
   $('detail-title').textContent = title;
   if (state.detailChart) state.detailChart.destroy();
   const opts = timeChartOptions({ y: { beginAtZero: kind !== 'tide' && kind !== 'temp', title: { display: true, text: yTitle, color: '#8a9ab5' } } });
-  opts.plugins.legend = { display: datasets.length > 1, labels: { color: '#8a9ab5', filter: (l) => l.text !== t('chDir') } };
-  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts });
+  opts.plugins.legend = { display: datasets.length > 1, labels: { color: '#8a9ab5' } };
+  if (kind === 'wind') { opts.plugins.dirStrip = { hours: hourlyDirections(state.points) }; opts.layout = { padding: { top: 36 } }; }
+  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts, plugins: [dirStripPlugin] });
   $('detail').showModal();
 }
 
