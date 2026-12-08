@@ -1,5 +1,5 @@
 // Guarda la web para que abra rápido y sin conexión. Los datos (servidor y Open-Meteo) siempre van a la red.
-const CACHE = 'viento-v22';
+const CACHE = 'viento-v23';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'i18n.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

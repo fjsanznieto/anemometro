@@ -103,7 +103,7 @@
     <section class="card day" data-detail="sky" tabindex="0" data-i18n-aria="day" aria-label="Día">
       <div class="dayhead">
         <span data-i18n-title="sunrise" title="Amanecer"><svg class="sunicon rise" viewBox="0 0 32 28" aria-hidden="true"><path class="ray" d="M16 2v3M6.5 6.5l2 2M25.5 6.5l-2 2M3 14h3M26 14h3"/><path class="disc" d="M9 16.5a7 7 0 0 1 14 0z"/><path class="hz" d="M2 17.5h28"/><path class="arr" d="M16 27v-6.5M12.5 24l3.5-3.5 3.5 3.5"/></svg> <b id="sunrise">--</b></span>
-        <span id="daylight">--</span>
+        <span class="daymid"><span id="daylight">--</span><span id="moon-wrap" class="moon"><span id="moon-icon">🌙</span> <b id="moon">--</b></span></span>
         <span data-i18n-title="sunset" title="Atardecer"><b id="sunset">--</b> <svg class="sunicon set" viewBox="0 0 32 28" aria-hidden="true"><path class="ray" d="M16 2v3M6.5 6.5l2 2M25.5 6.5l-2 2M3 14h3M26 14h3"/><path class="disc" d="M9 16.5a7 7 0 0 1 14 0z"/><path class="hz" d="M2 17.5h28"/><path class="arr" d="M16 20.5v6.5M12.5 23.5l3.5 3.5 3.5-3.5"/></svg></span>
       </div>
       <div class="daybar"><div id="day-light"></div><div id="day-now"></div></div>
@@ -113,7 +113,6 @@
         <span id="rain-st" data-i18n-title="rainTitle" title="Lluvia medida por la estación hoy" hidden>💧 <b id="rain">--</b></span>
         <span data-i18n-title="uvTitle" title="Índice UV">UV <b id="uv" class="uv">--</b></span>
         <span id="press-wrap"><span id="press-lbl">presión</span> <b id="press">--</b></span>
-        <span><span id="moon-icon">🌙</span> <b id="moon">--</b></span>
         <a id="radar-link" href="https://www.rainviewer.com/map.html?loc=37.17,-6.96,8" target="_blank" rel="noopener" class="link" data-i18n="rainRadar">Radar lluvia ›</a>
       </div>
     </section>

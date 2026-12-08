@@ -198,3 +198,8 @@ footer .small { font-size: .75rem; }
 .radarbox { position: relative; height: min(70vh, 560px); border-radius: 12px; overflow: hidden; background: #0d1626; }
 .radarbox iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 #radar .note { margin: 6px 0 0; font-size: .7rem; color: var(--muted); }
+
+/* Luna junto al amanecer y atardecer */
+.daymid { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.daymid .moon { font-size: .8rem; color: var(--muted); }
+.daymid .moon b { color: var(--text, #e5edf8); }
