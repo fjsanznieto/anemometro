@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Estadísticas · Viento Punta Umbría</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.js" defer></script>
+  <script src="stats.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Punta Umbría · uso de la web</h1>
+      <p>Datos anónimos, sin cookies · <a href="./">volver a la web</a></p>
+    </div>
+    <select id="days" class="lang" aria-label="Periodo">
+      <option value="7">7 días</option>
+      <option value="30" selected>30 días</option>
+      <option value="90">90 días</option>
+      <option value="365">1 año</option>
+    </select>
+  </header>
+  <main class="grid stats">
+    <section class="card kpis">
+      <div><b id="k-visits">--</b><small>visitas</small></div>
+      <div><b id="k-perday">--</b><small>visitas al día</small></div>
+      <div><b id="k-time">--</b><small>tiempo medio por visita</small></div>
+      <div><b id="k-app">--</b><small>la usan como app</small></div>
+    </section>
+    <section class="card wide"><h2>Visitas por día</h2><div class="chartbox"><canvas id="c-days"></canvas></div></section>
+    <section class="card wide"><h2>A qué hora entran</h2><div class="chartbox"><canvas id="c-hours"></canvas></div></section>
+    <section class="card"><h2>Países</h2><ol id="l-countries" class="bars"></ol></section>
+    <section class="card"><h2>Regiones de España</h2><ol id="l-regions" class="bars"></ol></section>
+    <section class="card"><h2>Idioma</h2><ol id="l-langs" class="bars"></ol></section>
+    <section class="card"><h2>Aparato</h2><ol id="l-devices" class="bars"></ol></section>
+    <section class="card"><h2>De dónde llegan</h2><ol id="l-refs" class="bars"></ol></section>
+    <section class="card"><h2>Anuncios</h2><ol id="l-ads" class="bars"></ol></section>
+  </main>
+  <footer><p>Se cuenta una visita cada vez que alguien abre la web; el tiempo es el que la tiene a la vista. No se guardan IPs ni identificadores.</p></footer>
+</body>
+</html>

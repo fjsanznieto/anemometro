@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReading, groupMinutes, findSpike, qualityIssues, mergeRecord } from '../src/index.js';
+import { parseReading, groupMinutes, findSpike, qualityIssues, mergeRecord, cleanHit } from '../src/index.js';
 
 test('convierte unidades de la estación a nudos, °C y hPa', () => {
   const r = parseReading({ windspeedmph: '10', windgustmph: '20', winddir: '360', tempf: '50', baromrelin: '29.92', humidity: '60' }, 0);
@@ -54,4 +54,15 @@ test('los récords de temperatura solo cambian si se superan', () => {
   assert.deepEqual(mergeRecord('temp_min', old, { value: 3, ts: 2 }), { value: 3, ts: 2 });
   assert.deepEqual(mergeRecord('temp_max', { value: 30, ts: 1 }, { value: 31, ts: 2 }), { value: 31, ts: 2 });
   assert.equal(mergeRecord('temp_max', null, null), null);
+});
+
+test('las estadísticas solo guardan valores limpios y anónimos', () => {
+  const h = cleanHit({ k: 'visit', f: 1, s: 99999, l: 'es', d: 'movil', a: 1, r: 'https://www.google.com/search?q=viento', h: 'x.github.io', i: 'x' }, { country: 'ES', region: 'Andalusia' });
+  assert.equal(h.seconds, 4 * 3600);
+  assert.equal(h.referrer, 'google.com');
+  assert.equal(h.item, null);
+  assert.equal(h.country, 'ES');
+  assert.equal(cleanHit({ k: 'hack' }), null);
+  const a = cleanHit({ k: 'ad_click', i: 'Escuela', d: 'raro', l: 'xxx' });
+  assert.equal(a.item, 'Escuela'); assert.equal(a.device, null); assert.equal(a.lang, null); assert.equal(a.seconds, null);
 });

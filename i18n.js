@@ -6,6 +6,7 @@ const LOCALES = { es: 'es-ES', en: 'en-GB', fr: 'fr-FR', de: 'de-DE', pt: 'pt-PT
 
 const STR = {
   es: {
+    sponsor: 'Patrocinador', statsLink: 'Estadísticas de uso', privacy: 'Estadísticas anónimas, sin cookies',
     pageTitle: 'Viento Punta Umbría',
     pageDesc: 'Viento en tiempo real en Punta Umbría: nudos, racha, dirección, marea, agua y olas.',
     connecting: 'Conectando…', live: 'En vivo', test: 'PRUEBA', model: 'Modelo', modelLower: 'modelo', noData: 'Sin datos',
@@ -39,6 +40,7 @@ const STR = {
     kMarginal: 'Justo: cometa grande o foil', kGood: '¡Buenas condiciones!', kStrong: 'Fuerte: solo expertos',
   },
   en: {
+    sponsor: 'Sponsor', statsLink: 'Usage statistics', privacy: 'Anonymous statistics, no cookies',
     pageTitle: 'Punta Umbría wind',
     pageDesc: 'Live wind in Punta Umbría: knots, gusts, direction, tide, water and waves.',
     connecting: 'Connecting…', live: 'Live', test: 'TEST', model: 'Model', modelLower: 'model', noData: 'No data',
@@ -72,6 +74,7 @@ const STR = {
     kMarginal: 'Marginal: big kite or foil', kGood: 'Good conditions!', kStrong: 'Strong: experts only',
   },
   fr: {
+    sponsor: 'Sponsor', statsLink: 'Statistiques d’utilisation', privacy: 'Statistiques anonymes, sans cookies',
     pageTitle: 'Vent à Punta Umbría',
     pageDesc: 'Vent en temps réel à Punta Umbría : nœuds, rafales, direction, marée, eau et vagues.',
     connecting: 'Connexion…', live: 'En direct', test: 'TEST', model: 'Modèle', modelLower: 'modèle', noData: 'Pas de données',
@@ -105,6 +108,7 @@ const STR = {
     kMarginal: 'Juste : grande aile ou foil', kGood: 'Bonnes conditions !', kStrong: 'Fort : experts seulement',
   },
   de: {
+    sponsor: 'Sponsor', statsLink: 'Nutzungsstatistik', privacy: 'Anonyme Statistik, ohne Cookies',
     pageTitle: 'Wind in Punta Umbría',
     pageDesc: 'Live-Wind in Punta Umbría: Knoten, Böen, Richtung, Gezeiten, Wasser und Wellen.',
     connecting: 'Verbinde…', live: 'Live', test: 'TEST', model: 'Modell', modelLower: 'Modell', noData: 'Keine Daten',
@@ -138,6 +142,7 @@ const STR = {
     kMarginal: 'Knapp: großer Kite oder Foil', kGood: 'Gute Bedingungen!', kStrong: 'Stark: nur für Könner',
   },
   pt: {
+    sponsor: 'Patrocinador', statsLink: 'Estatísticas de utilização', privacy: 'Estatísticas anónimas, sem cookies',
     pageTitle: 'Vento em Punta Umbría',
     pageDesc: 'Vento em tempo real em Punta Umbría: nós, rajadas, direção, maré, água e ondas.',
     connecting: 'A ligar…', live: 'Ao vivo', test: 'TESTE', model: 'Modelo', modelLower: 'modelo', noData: 'Sem dados',
