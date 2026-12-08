@@ -1,0 +1,239 @@
+// Servidor de datos de la estación de Punta Umbría (Cloudflare Worker + D1).
+//
+// Recibe:  POST (cualquier ruta)  ← la estación, protocolo Ecowitt (formulario con PASSKEY)
+// Entrega: GET /api/now           → último dato y si la estación está en línea
+//          GET /api/24h           → medias por minuto de las últimas 24 h (?step=5 agrupa de 5 en 5 min)
+//          GET /api/history       → medias por minuto entre ?from= y ?to= (ms UTC, máx. 7 días)
+//
+// Guarda: lecturas brutas 48 h (tabla readings) y medias por minuto para siempre (tabla minutes).
+// Configuración: secreto STATION_PASSKEY, variable ALLOWED_ORIGINS, base de datos DB.
+
+const MPH_TO_KT = 0.868976;
+const INHG_TO_HPA = 33.8639;
+const IN_TO_MM = 25.4;
+const RAW_KEEP_MS = 48 * 3600 * 1000;
+const OFFLINE_AFTER_MS = 2 * 60 * 1000;
+const MAX_HISTORY_MS = 7 * 24 * 3600 * 1000;
+
+export default {
+  async fetch(request, env) {
+    const cors = corsHeaders(request, env);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+    try {
+      if (request.method === 'POST') return await ingest(request, env);
+
+      if (request.method === 'GET') {
+        const { pathname, searchParams } = new URL(request.url);
+        if (pathname === '/api/now') return json(await getNow(env), cors);
+        if (pathname === '/api/24h') return json(await get24h(env, searchParams), cors, 30);
+        if (pathname === '/api/history') return json(await getHistory(env, searchParams), cors, 60);
+        if (pathname === '/') return json({ ok: true, endpoints: ['/api/now', '/api/24h', '/api/history'] }, cors);
+        return json({ error: 'No encontrado' }, cors, 0, 404);
+      }
+
+      return new Response('Method Not Allowed', { status: 405, headers: cors });
+    } catch (err) {
+      console.error('Error:', err && err.stack ? err.stack : err);
+      return json({ error: 'Error interno' }, cors, 0, 500);
+    }
+  },
+
+  // Limpieza diaria: borra lecturas brutas de más de 48 h. Las medias por minuto se quedan.
+  async scheduled(_event, env) {
+    const res = await env.DB.prepare('DELETE FROM readings WHERE ts < ?').bind(Date.now() - RAW_KEEP_MS).run();
+    console.log('Limpieza: borradas', res.meta && res.meta.changes, 'lecturas brutas');
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Recepción
+// ---------------------------------------------------------------------------
+
+async function ingest(request, env) {
+  let form;
+  try {
+    form = Object.fromEntries((await request.formData()).entries());
+  } catch {
+    return new Response('Bad Request', { status: 400 });
+  }
+
+  if (!env.STATION_PASSKEY) {
+    // Aún sin configurar: se registra la PASSKEY recibida para poder copiarla al secreto.
+    console.warn('Falta el secreto STATION_PASSKEY. PASSKEY recibida:', form.PASSKEY || '(vacía)', 'stationtype:', form.stationtype || '?');
+    return new Response('Server not configured', { status: 503 });
+  }
+
+  if (!form.PASSKEY || form.PASSKEY !== env.STATION_PASSKEY) {
+    // Se registra para poder descubrir la PASSKEY de la estación la primera vez (wrangler tail / Logs).
+    console.warn('PASSKEY no válida recibida:', form.PASSKEY || '(vacía)', 'stationtype:', form.stationtype || '?');
+    return new Response('Unauthorized', { status: 401 });
+  }
+
+  const r = parseReading(form, Date.now());
+  if (r.wind_kt === null || r.dir === null) {
+    return new Response('Bad Request: faltan viento o dirección', { status: 400 });
+  }
+
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT OR REPLACE INTO readings
+         (ts, wind_kt, gust_kt, max_gust_kt, dir, temp_c, humidity, pressure_hpa, uv, solar_wm2, rain_rate_mm, rain_day_mm)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(r.ts, r.wind_kt, r.gust_kt, r.max_gust_kt, r.dir, r.temp_c, r.humidity, r.pressure_hpa, r.uv, r.solar_wm2, r.rain_rate_mm, r.rain_day_mm),
+    minuteUpsert(env.DB, r),
+  ]);
+
+  return new Response('OK', { status: 200 });
+}
+
+export function parseReading(f, ts) {
+  const num = (v) => {
+    if (v === undefined || v === null || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const inRange = (v, lo, hi) => (v !== null && v >= lo && v <= hi ? v : null);
+  const round = (v, d = 1) => (v === null ? null : Math.round(v * 10 ** d) / 10 ** d);
+
+  const windMph = inRange(num(f.windspeedmph), 0, 200);
+  const gustMph = inRange(num(f.windgustmph), 0, 250);
+  const maxGustMph = inRange(num(f.maxdailygust), 0, 250);
+  const dir = inRange(num(f.winddir), 0, 360);
+  const tempF = inRange(num(f.tempf), -40, 140);
+  const baro = num(f.baromrelin) ?? num(f.baromabsin);
+
+  return {
+    ts,
+    wind_kt: windMph === null ? null : round(windMph * MPH_TO_KT),
+    gust_kt: gustMph === null ? null : round(gustMph * MPH_TO_KT),
+    max_gust_kt: maxGustMph === null ? null : round(maxGustMph * MPH_TO_KT),
+    dir: dir === null ? null : Math.round(dir) % 360,
+    temp_c: tempF === null ? null : round((tempF - 32) * 5 / 9),
+    humidity: inRange(num(f.humidity), 0, 100),
+    pressure_hpa: inRange(baro === null ? null : round(baro * INHG_TO_HPA), 850, 1100),
+    uv: inRange(num(f.uv), 0, 20),
+    solar_wm2: inRange(num(f.solarradiation), 0, 2000),
+    rain_rate_mm: num(f.rainratein) === null ? null : round(num(f.rainratein) * IN_TO_MM),
+    rain_day_mm: num(f.dailyrainin) === null ? null : round(num(f.dailyrainin) * IN_TO_MM),
+  };
+}
+
+function minuteUpsert(db, r) {
+  const minute = Math.floor(r.ts / 60000) * 60000;
+  const rad = (r.dir * Math.PI) / 180;
+  const u = Math.sin(rad);
+  const v = Math.cos(rad);
+  return db.prepare(
+    `INSERT INTO minutes (minute, n, wind_sum, wind_max, gust_max, dir_u, dir_v, temp_sum, hum_sum, press_sum, uv_max, solar_sum, rain_day_mm)
+     VALUES (?1, 1, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+     ON CONFLICT(minute) DO UPDATE SET
+       n = n + 1,
+       wind_sum = wind_sum + excluded.wind_sum,
+       wind_max = MAX(COALESCE(wind_max, 0), excluded.wind_max),
+       gust_max = MAX(COALESCE(gust_max, 0), COALESCE(excluded.gust_max, 0)),
+       dir_u = dir_u + excluded.dir_u,
+       dir_v = dir_v + excluded.dir_v,
+       temp_sum = COALESCE(temp_sum, 0) + COALESCE(excluded.temp_sum, 0),
+       hum_sum = COALESCE(hum_sum, 0) + COALESCE(excluded.hum_sum, 0),
+       press_sum = COALESCE(press_sum, 0) + COALESCE(excluded.press_sum, 0),
+       uv_max = MAX(COALESCE(uv_max, 0), COALESCE(excluded.uv_max, 0)),
+       solar_sum = COALESCE(solar_sum, 0) + COALESCE(excluded.solar_sum, 0),
+       rain_day_mm = COALESCE(excluded.rain_day_mm, rain_day_mm)`
+  ).bind(minute, r.wind_kt, r.gust_kt, u, v, r.temp_c, r.humidity, r.pressure_hpa, r.uv, r.solar_wm2, r.rain_day_mm);
+}
+
+// ---------------------------------------------------------------------------
+// Entrega
+// ---------------------------------------------------------------------------
+
+async function getNow(env) {
+  const row = await env.DB.prepare('SELECT * FROM readings ORDER BY ts DESC LIMIT 1').first();
+  if (!row) return { online: false, reading: null };
+  const age = Date.now() - row.ts;
+  return { online: age < OFFLINE_AFTER_MS, age_s: Math.round(age / 1000), reading: row };
+}
+
+async function get24h(env, params) {
+  const to = Date.now();
+  return minutesBetween(env, to - 24 * 3600 * 1000, to, params);
+}
+
+async function getHistory(env, params) {
+  const to = Number(params.get('to')) || Date.now();
+  let from = Number(params.get('from')) || to - 24 * 3600 * 1000;
+  if (to - from > MAX_HISTORY_MS) from = to - MAX_HISTORY_MS;
+  return minutesBetween(env, from, to, params);
+}
+
+async function minutesBetween(env, from, to, params) {
+  const step = Math.min(Math.max(parseInt(params.get('step'), 10) || 1, 1), 60);
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM minutes WHERE minute >= ? AND minute <= ? ORDER BY minute'
+  ).bind(from, to).all();
+  return { from, to, step_min: step, points: groupMinutes(results || [], step) };
+}
+
+// Convierte filas de "minutes" en puntos legibles, agrupando de step en step minutos.
+export function groupMinutes(rows, step) {
+  const buckets = new Map();
+  for (const m of rows) {
+    const key = Math.floor(m.minute / (step * 60000)) * step * 60000;
+    let b = buckets.get(key);
+    if (!b) {
+      b = { t: key, n: 0, wind_sum: 0, wind_max: 0, gust_max: 0, u: 0, v: 0, temp_sum: 0, hum_sum: 0, press_sum: 0, uv_max: 0, rain: null };
+      buckets.set(key, b);
+    }
+    b.n += m.n;
+    b.wind_sum += m.wind_sum;
+    b.wind_max = Math.max(b.wind_max, m.wind_max || 0);
+    b.gust_max = Math.max(b.gust_max, m.gust_max || 0);
+    b.u += m.dir_u;
+    b.v += m.dir_v;
+    b.temp_sum += m.temp_sum || 0;
+    b.hum_sum += m.hum_sum || 0;
+    b.press_sum += m.press_sum || 0;
+    b.uv_max = Math.max(b.uv_max, m.uv_max || 0);
+    if (m.rain_day_mm !== null && m.rain_day_mm !== undefined) b.rain = m.rain_day_mm;
+  }
+  const r1 = (x) => Math.round(x * 10) / 10;
+  return [...buckets.values()].map((b) => ({
+    t: b.t,
+    wind_kt: r1(b.wind_sum / b.n),
+    wind_max_kt: r1(b.wind_max),
+    gust_kt: r1(b.gust_max),
+    dir: Math.round(((Math.atan2(b.u, b.v) * 180) / Math.PI + 360) % 360),
+    temp_c: r1(b.temp_sum / b.n),
+    humidity: Math.round(b.hum_sum / b.n),
+    pressure_hpa: r1(b.press_sum / b.n),
+    uv: b.uv_max,
+    rain_day_mm: b.rain,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get('Origin');
+  const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const h = { Vary: 'Origin' };
+  if (origin && allowed.includes(origin)) {
+    h['Access-Control-Allow-Origin'] = origin;
+    h['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+    h['Access-Control-Allow-Headers'] = 'Content-Type';
+  }
+  return h;
+}
+
+function json(data, cors, maxAge = 0, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...cors,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': maxAge ? `public, max-age=${maxAge}` : 'no-store',
+    },
+  });
+}

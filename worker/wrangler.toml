@@ -1,0 +1,23 @@
+name = "punta-umbria-windts"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Webs que pueden leer los datos (separadas por comas).
+[vars]
+ALLOWED_ORIGINS = "https://fjsanznieto.github.io,http://localhost:8080,http://127.0.0.1:8080"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "viento"
+database_id = "6a7841c2-d094-4cc0-b359-8c5cd6e0f9e6"
+migrations_dir = "migrations"
+
+# Limpieza diaria de lecturas brutas de más de 48 h (03:15 UTC).
+[triggers]
+crons = ["15 3 * * *"]
+
+# Secreto (no va aquí): STATION_PASSKEY
+
+# Guarda los avisos del servidor para verlos en Cloudflare (Workers → punta-umbria-windts → Logs).
+[observability]
+enabled = true
