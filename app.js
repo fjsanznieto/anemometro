@@ -570,6 +570,7 @@ function renderDay() {
   const m = moonPhase();
   $('moon').textContent = `${Math.round(m.illum * 100)}%`;
   $('moon-icon').textContent = m.icon;
+  $('moon-wrap').title = `${t('moonTitle')}: ${Math.round(m.illum * 100)}%`;
   if (!state.meteo) return;
   const d = state.meteo.daily;
   const rise = localToDate(d.sunrise[0]), set = localToDate(d.sunset[0]);
