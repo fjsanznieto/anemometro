@@ -890,6 +890,11 @@ function openDetail(kind) {
   let title, datasets, yTitle, tideNow = null;
   if (kind === 'wind') {
     title = t('dWind'); yTitle = t('yKnots'); datasets = windDatasets(state.points);
+    // Previsión del modelo, en verde discontinuo, hasta 12 h por delante
+    if (state.meteo) {
+      const lim = Date.now() + 12 * 3600000;
+      datasets.push({ id: 'fc', label: t('chWindFc'), data: hourlySeries(state.meteo, 'wind_speed_10m').filter((p) => p.x <= lim), borderColor: '#22c55e', borderDash: [6, 4], borderWidth: 1.6, pointRadius: 0, tension: .3 });
+    }
   } else if (kind === 'temp') {
     title = t('dTemp'); yTitle = '°C';
     datasets = [{ label: t('chAir'), data: state.points.map((p) => ({ x: p.t, y: p.temp_c })), borderColor: '#f97316', pointRadius: 0, tension: .3 }];
@@ -906,7 +911,6 @@ function openDetail(kind) {
     datasets = [
       { label: t('chClouds'), data: hourlySeries(state.meteo, 'cloud_cover'), borderColor: '#94a3b8', pointRadius: 0 },
       { label: t('chRain'), data: hourlySeries(state.meteo, 'precipitation_probability'), borderColor: '#60a5fa', pointRadius: 0 },
-      { label: t('chWindFc'), data: hourlySeries(state.meteo, 'wind_speed_10m'), borderColor: '#22c55e', pointRadius: 0 },
     ];
   } else return;
 
@@ -914,7 +918,7 @@ function openDetail(kind) {
   if (state.detailChart) state.detailChart.destroy();
   const opts = timeChartOptions({ y: { beginAtZero: kind !== 'tide' && kind !== 'temp', title: { display: true, text: yTitle, color: '#8a9ab5' } } });
   opts.plugins.legend = { display: datasets.length > 1, labels: { color: '#8a9ab5' } };
-  if (kind === 'wind') { opts.plugins.dirStrip = { hours: hourlyDirections(state.points) }; opts.plugins.legendGap = { gap: 38 }; }
+  if (kind === 'wind') { const now = Date.now(); Object.assign(opts.scales.x, { min: now - 86400000, max: now + (state.meteo ? 12 * 3600000 : 0) }); opts.plugins.dirStrip = { hours: hourlyDirections(state.points) }; opts.plugins.legendGap = { gap: 38 }; }
   if (tideNow) {
     const now = Date.now();
     Object.assign(opts.scales.x, { min: now - 12 * 3600000, max: now + 36 * 3600000 });
