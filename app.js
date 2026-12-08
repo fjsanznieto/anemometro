@@ -118,13 +118,15 @@ function withTemperature(r) {
 // Elige la actividad para la que es buen momento ahora (las condiciones son casi excluyentes:
 // mucho viento = kite; poco viento y buen tiempo = playa; poco viento y agua tranquila = SUP).
 // Si no es buen momento para ninguna, enseña la cara del problema principal.
-const ACT_ICON = { kite: '🪁', surf: '🏄', sup: '🛶', beach: '🏖️' };
+// SUP no tiene emoji: icono propio (persona de pie en la tabla con remo). ACT_TXT = versión en texto.
+const ACT_ICON = { kite: '🪁', surf: '🏄', sup: '<svg class="supicon" viewBox="0 0 24 24" aria-label="SUP"><path d="M1 22.3c2 1.2 4 1.2 6 0s4-1.2 6 0 4 1.2 6 0 3-1 4-.4" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round"/><path d="M2 19.6h20c-.6 1.3-2 1.9-4 1.9H5.5c-1.8 0-3-.6-3.5-1.9z" fill="#f59e0b"/><line x1="18.2" y1="1.6" x2="15.4" y2="19" stroke="#cbd5e1" stroke-width="1.2" stroke-linecap="round"/><path d="M15.1 16.6l1.3.2-.6 3.6-1.3-.2z" fill="#64748b"/><path d="M10.2 13.6l-1.6 5.6M11.6 13.6l1.4 5.6" stroke="#1e40af" stroke-width="2" stroke-linecap="round"/><path d="M10.9 7.6v6" stroke="#f97316" stroke-width="3.2" stroke-linecap="round"/><path d="M11.2 8.6l6.2-3.4M11.2 10.4l5.4 2.2" stroke="#f5c08a" stroke-width="1.5" stroke-linecap="round"/><circle cx="10.9" cy="4.6" r="2.2" fill="#f5c08a"/></svg>', beach: '🏖️' };
+const ACT_TXT = { ...ACT_ICON, sup: 'SUP' };
 function activityRating(wind, gust, dir) {
   if (wind === null || wind === undefined) return { e: '·', t: '', act: null, all: null };
   const r = { kite: withTemperature(kiteRating(wind, gust, dir)), beach: beachRating(wind, gust), sup: withTemperature(supRating(wind, gust, dir)), surf: withTemperature(surfRating(wind, gust, dir)) };
   const ok = (a, faces) => faces.includes(r[a].e);
   const order = [['kite', ['😀']], ['beach', ['😀', '😎']], ['surf', ['😀']], ['sup', ['😀']], ['kite', ['🙂']], ['surf', ['🙂']], ['sup', ['🙂']]];
-  for (const [a, faces] of order) if (ok(a, faces)) return { e: ACT_ICON[a], t: r[a].t, act: a, all: r };
+  for (const [a, faces] of order) if (ok(a, faces)) return { e: ACT_TXT[a], t: r[a].t, act: a, all: r };
   // Ninguna: con viento manda el kite (fuerte, racheado, de tierra…); sin viento, la playa (lluvia, frío…)
   const a = wind >= KITE.MIN ? 'kite' : 'beach';
   return { ...r[a], act: a, all: r };
@@ -364,7 +366,7 @@ function renderWind() {
   $('kite').setAttribute('aria-label', $('kite').title);
   // Pistas para cada actividad: icono + cara
   $('acts').innerHTML = k.all ? Object.keys(ACT_ICON).map((a) =>
-    `<span class="act" title="${t('act_' + a)}: ${k.all[a].t}">${ACT_ICON[a]}${k.all[a].e}</span>`).join('') : '';
+    `<span class="act" data-txt="${ACT_TXT[a]}${k.all[a].e}" title="${t('act_' + a)}: ${k.all[a].t}">${ACT_ICON[a]}${k.all[a].e}</span>`).join('') : '';
   $('test-banner').hidden = !(st && st.online && st.test);
   // Aviso cuando no hay datos de la estación y se muestra el modelo de previsión.
   $('model-banner').hidden = !model;
@@ -1150,7 +1152,7 @@ function makeShareImage() {
   // Cabecera
   g.textAlign = 'left'; g.font = font(64, 800); g.fillStyle = '#e2e8f0'; g.fillText('Punta Umbría', 70, 120);
   g.font = font(36, 500); g.fillStyle = '#8a9ab5'; g.fillText(txt('clock'), 70, 175);
-  g.textAlign = 'right'; g.font = font(54); g.fillText([...document.querySelectorAll('#acts .act')].map((e) => e.textContent).join('  '), W - 70, 150);
+  g.textAlign = 'right'; g.font = font(54); g.fillText([...document.querySelectorAll('#acts .act')].map((e) => e.dataset.txt).join('  '), W - 70, 150);
   // Brújula
   const cx = W / 2, cy = 515, R = 265;
   g.lineWidth = 22; g.strokeStyle = '#1e2a44'; g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.stroke();

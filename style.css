@@ -251,3 +251,4 @@ footer .small { font-size: .75rem; }
 .actrow div { display: flex; flex-direction: column; gap: 3px; }
 .actrow b { font-size: 1.05rem; }
 .actrow small { color: var(--muted); font-size: .8rem; text-transform: none; letter-spacing: 0; }
+.supicon { width: 1.15em; height: 1.15em; vertical-align: -0.18em; }
