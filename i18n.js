@@ -214,7 +214,7 @@ function applyStaticTexts() {
   document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.setAttribute('title', t(el.dataset.i18nTitle)); });
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   const f = document.getElementById('footer-text');
-  if (f) f.innerHTML = t('footer', { link: '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>' }) + ' · Esri, Maxar, Earthstar Geographics';
+  if (f) f.innerHTML = t('footer', { link: '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>' }) + ` · ${typeof MAP_CREDIT === 'string' ? MAP_CREDIT : 'Esri, Maxar, Earthstar Geographics'}`;
   const w = document.getElementById('compass-w');
   if (w) w.textContent = t('sectors')[12];
   const ww = document.getElementById('wave-w');
