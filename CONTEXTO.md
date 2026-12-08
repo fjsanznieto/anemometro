@@ -88,7 +88,7 @@ Pantalla principal, con cabecera de fecha y hora. **Cada widget abre su propia g
 - **Barra de marea**: altura actual (0,7 m) con flecha de subida/bajada, próxima pleamar (20:30, 0,9 m) y bajamar (3:30, −0,8 m).
 - **Franja del día**: amanecer y atardecer, horas de luz, hora actual, nubosidad y probabilidad de lluvia, fase de la luna (20 %), caritas de valoración; enlaza a la gráfica del radar de lluvia.
 - **Gráfica 24 h**: de la misma hora de ayer a ahora, con media y racha y la medianoche marcada.
-- **Olas**: dirección, altura y periodo. La flecha apunta hacia donde van las olas; la línea de arena es la playa (orientada al SSO) y el texto dice de dónde vienen.
+- **Olas**: dirección, altura y periodo. La flecha apunta hacia donde van las olas; la línea de arena es la playa (orientada al SSO) y el texto "origen" dice de dónde vienen.
 - **Alertas por Telegram**.
 
 ## 6. Ideas (backlog)
