@@ -1,5 +1,5 @@
 // Guarda la web para que abra rápido y sin conexión. Los datos del servidor siempre van a la red.
-const CACHE = 'viento-v83';
+const CACHE = 'viento-v84';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'i18n.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
