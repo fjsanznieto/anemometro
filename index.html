@@ -31,7 +31,7 @@
 
   <main class="grid">
     <!-- Brújula -->
-    <section class="card wind" data-detail="wind" tabindex="0" data-i18n-aria="wind" aria-label="Viento">
+    <section class="card wind" data-i18n-aria="wind" aria-label="Viento">
       <svg id="compass" viewBox="-110 -110 220 220" aria-hidden="true">
         <defs>
           <clipPath id="map-clip"><circle r="93"/></clipPath>
@@ -129,7 +129,7 @@
 
     <!-- Gráfica 24 h -->
     <section class="card chart" data-i18n-aria="last24Long" aria-label="Últimas 24 horas">
-      <h2><span data-i18n="last24">Últimas 24 h</span> <span class="legend"><i class="l-wind"></i><span data-i18n="mean">media</span> <i class="l-gust"></i><span data-i18n="gust">racha</span></span></h2>
+      <h2><span data-i18n="last24">Últimas 24 h</span> <span class="legend"><i class="l-wind"></i><span data-i18n="mean">media</span> <i class="l-gust"></i><span data-i18n="gust">racha</span><span id="l-fc-wrap" hidden> <i class="l-fc"></i><span data-i18n="forecastShort">previsión</span></span></span></h2>
       <div class="chartbox"><canvas id="chart24"></canvas></div>
     </section>
 
