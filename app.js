@@ -303,7 +303,7 @@ function renderWind() {
     const c = state.meteo.current;
     wind = c.wind_speed_10m; gust = c.wind_gusts_10m; dir = c.wind_direction_10m; maxg = null; model = true;
     const ago = st && st.reading && st.online && !reliable ? ` · ${t('stationReview')}`
-      : st && st.reading ? ` · ${t('stationNoData', { t: whenShort(new Date(st.reading.ts)) })}` : '';
+      : ''; // la hora del último dato va en el aviso morado
     setStatus('model', `${t('model')}${ago}`);
   } else {
     setStatus(st ? 'off' : 'wait', st ? t('noData') : t('connecting'));
@@ -336,6 +336,12 @@ function renderWind() {
   $('kite').title = `${t('act_' + activity)}: ${k.t}` + (model && k.t ? ` (${t('modelLower')})` : '');
   $('kite').setAttribute('aria-label', $('kite').title);
   $('test-banner').hidden = !(st && st.online && st.test);
+  // Aviso cuando no hay datos de la estación y se muestra el modelo de previsión.
+  $('model-banner').hidden = !model;
+  if (model) {
+    const since = st && st.reading ? ` ${t('modelBannerSince', { t: whenShort(new Date(st.reading.ts)) })}` : '';
+    $('model-banner').textContent = `${t('modelBanner')}${since}`;
+  }
   renderDirRange();
   if (st && st.reading && st.online) renderTemp();
   const warn = st && st.quality && st.quality.issues && st.quality.issues.includes('racha_menor_que_media');
@@ -574,7 +580,7 @@ function renderTide() {
   $('tide-trend').innerHTML = '';
   const ar = document.createElement('span'); ar.className = 'tide-arrow'; ar.textContent = arrow;
   $('tide-trend').append(ar, ` ${word.join(' ')}`);
-  const lbl = (e) => (e ? `${hhmm(e.t)} · ${fmt1(e.h)} m` : '--');
+  const lbl = (e) => (e ? `${hhmm(e.t)}\u2003${fmt1(e.h)} m` : '--');
   $('tide-next-high').textContent = lbl(nextHigh);
   $('tide-next-low').textContent = lbl(nextLow);
 }
