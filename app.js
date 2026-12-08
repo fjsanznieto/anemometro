@@ -630,7 +630,7 @@ function renderCorners() {
     const a = avg(10 * 60000, 0), b = avg(40 * 60000, 30 * 60000);
     if (now - L < 15 * 60000 && a !== null && b !== null) {
       const d = Math.round(a - b);
-      trend = d >= 2 ? `<span class="up">↗ +${d}</span>` : d <= -2 ? `<span class="down">↘ ${d}</span>` : '<span class="flat">→</span>';
+      trend = d >= 2 ? `📈 <span class="up">+${d}</span>` : d <= -2 ? `📉 <span class="down">${d}</span>` : '➖ <span class="flat">=</span>';
     }
   }
   set('c-trend', trend);
@@ -658,7 +658,7 @@ function renderCorners() {
   if (state.light) {
     const m = Math.max(0, Math.round(state.light.ms / 60000));
     const d = m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
-    light = `${state.light.day ? '☀️' : '🌙'} ${d}`;
+    light = `${state.light.day ? '☀️' : '🌅'} ${d}`;
   }
   set('c-light', light);
 }
