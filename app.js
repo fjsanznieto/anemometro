@@ -353,8 +353,15 @@ function renderDay() {
   const rise = localToDate(d.sunrise[0]), set = localToDate(d.sunset[0]);
   $('sunrise').textContent = hhmm(rise);
   $('sunset').textContent = hhmm(set);
-  const h = d.daylight_duration[0] / 3600;
-  $('daylight').textContent = `${Math.floor(h)} h ${Math.round((h % 1) * 60)} min de luz`;
+  // Luz que queda (o cuánto falta para que amanezca)
+  const dur = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+  const now = new Date();
+  const nextRise = now < rise ? rise : d.sunrise[1] ? localToDate(d.sunrise[1]) : null;
+  let txt;
+  if (now >= rise && now < set) txt = `quedan <b>${dur(set - now)}</b> de luz`;
+  else txt = nextRise ? `amanece en <b>${dur(nextRise - now)}</b>` : 'de noche';
+  $('daylight').innerHTML = txt;
+  $('daylight').title = `${dur(d.daylight_duration[0] * 1000)} de luz en total hoy`;
   const midnight = localToDate(d.sunrise[0].slice(0, 10) + 'T00:00');
   const pct = (t) => `${Math.max(0, Math.min(100, ((t - midnight) / 864000)))}%`;
   $('day-light').style.left = pct(rise);
@@ -481,6 +488,7 @@ function buildTicks() {
 }
 
 function tickClock() {
+  renderDay();
   $('clock').textContent = new Date().toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TZ });
 }
 

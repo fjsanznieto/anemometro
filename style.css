@@ -79,6 +79,14 @@ a { color: var(--wind); }
 .day { grid-area: day; }
 .dayhead, .dayfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); flex-wrap: wrap; }
 .dayhead b, .dayfoot b { color: var(--text); }
+.dayhead > span { display: inline-flex; align-items: center; gap: 6px; }
+.sunicon { width: 34px; height: 30px; flex: none; overflow: visible; }
+.sunicon path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sunicon .disc { stroke: none; }
+.sunicon .hz { stroke: var(--muted); }
+.sunicon.rise .disc { fill: #fde047; } .sunicon.rise .ray, .sunicon.rise .arr { stroke: #fde047; }
+.sunicon.set .disc { fill: #fb923c; } .sunicon.set .ray, .sunicon.set .arr { stroke: #fb923c; }
+#daylight b { color: #fde047; }
 .daybar { position: relative; height: 22px; margin: 10px 0; border-radius: 11px; background: #0d1626; border: 1px solid var(--line); overflow: hidden; }
 #day-light { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #f59e0b55, #fde04766 50%, #f59e0b55); }
 #day-now { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff; border-radius: 2px; }
