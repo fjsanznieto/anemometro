@@ -261,3 +261,4 @@ footer .small { font-size: .75rem; }
 .actrow.nightrow { border-top: 0; }
 #acts-list.isnight .actrow:not(.nightrow) { opacity: .55; }
 .shore-pos.tight .shore-tag { font-size: .64rem; padding: 3px 6px; }
+#wave-arrow-txt { fill: #0b1220; font-size: 12px; font-weight: 800; text-anchor: middle; }

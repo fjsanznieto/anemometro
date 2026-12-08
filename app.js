@@ -757,6 +757,9 @@ function renderWaves() {
   const d = h.wave_direction[i];
   if (d !== null) {
     $('wave-d').textContent = `${cardinal(d)} ${Math.round(d)}°`;
+    const fin = (((d - 90) % 360) + 360) % 360; // texto a lo largo de la flecha, nunca boca abajo
+    $('wave-arrow-txt').textContent = `${cardinal(d)} ${Math.round(d)}°`;
+    $('wave-arrow-txt').setAttribute('transform', `rotate(${fin <= 90 || fin >= 270 ? -90 : 90} 0 -70)`);
     $('wave-arrow').style.transform = `rotate(${d}deg)`; // en el borde, del lado de donde vienen, apuntando hacia dentro
   }
 }
@@ -764,6 +767,20 @@ function renderWaves() {
 // ---------------------------------------------------------------------------
 // Gráficas
 // ---------------------------------------------------------------------------
+// Día corto ("mar 8") y etiquetas del eje: la hora, y debajo el día cuando cambia (o en la primera)
+const dayShort = (d) => d.toLocaleDateString(LOCALE(), { weekday: 'short', day: 'numeric', timeZone: CONFIG.TZ });
+const dayKey = (d) => d.toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ });
+// Marcas del eje en horas en punto de Madrid (cada 3 h, o 6 h si el tramo es largo), para que las 00:00 marquen el día
+const localHour = (ms) => Number(new Date(ms).toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: CONFIG.TZ })) % 24;
+function hourTicks(scale) {
+  const H = 3600000, step = scale.max - scale.min > 30 * H ? 6 : 3, out = [];
+  for (let t = Math.ceil(scale.min / H) * H; t <= scale.max; t += H) if (localHour(t) % step === 0) out.push({ value: t });
+  scale.ticks = out;
+}
+function hourDayTick(v, i, ticks) {
+  const d = new Date(v);
+  return i === 0 || dayKey(new Date(ticks[i - 1].value)) !== dayKey(d) ? [hhmm(d), dayShort(d)] : hhmm(d);
+}
 const AXIS = { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8a9ab5', font: { size: 10 } } };
 
 // Corta la línea donde faltan datos (más de 15 min sin puntos) en vez de unirla con una recta.
@@ -907,12 +924,12 @@ function timeChartOptions(extra = {}) {
     plugins: {
       legend: { display: false },
       tooltip: { callbacks: {
-        title: (items) => (items.length ? hhmm(new Date(items[0].parsed.x)) : ''),
+        title: (items) => (items.length ? `${dayShort(new Date(items[0].parsed.x))} · ${hhmm(new Date(items[0].parsed.x))}` : ''),
         label: (it) => `${it.dataset.label}: ${fmt1(it.parsed.y)}${it.dataset.id === 'mean' && it.raw.dir !== undefined && it.raw.dir !== null ? ` · ${cardinal(it.raw.dir)} ${it.raw.dir}°` : ''}`,
       } },
     },
     scales: {
-      x: { type: 'linear', ...AXIS, ticks: { ...AXIS.ticks, maxRotation: 0, stepSize: 3 * 3600000, callback: (v) => hhmm(new Date(v)) } },
+      x: { type: 'linear', ...AXIS, afterBuildTicks: hourTicks, ticks: { ...AXIS.ticks, maxRotation: 0, autoSkip: false, callback: hourDayTick } },
       y: { ...AXIS, beginAtZero: true, ...extra.y },
     },
   };
