@@ -4,6 +4,7 @@
 // Entrega: GET /api/now           → último dato y si la estación está en línea
 //          GET /api/24h           → medias por minuto de las últimas 24 h (?step=5 agrupa de 5 en 5 min)
 //          GET /api/history       → medias por minuto entre ?from= y ?to= (ms UTC, máx. 7 días)
+//          GET /api/records       → temperatura mínima y máxima de siempre (medias por minuto)
 //
 // Guarda: lecturas brutas 48 h (tabla readings) y medias por minuto para siempre (tabla minutes).
 // Configuración: secreto STATION_PASSKEY, variable ALLOWED_ORIGINS, base de datos DB.
@@ -62,7 +63,8 @@ export default {
           return json(await cached(`24h:${step}`, 30000, () => get24h(env, searchParams)), cors, 30);
         }
         if (pathname === '/api/history') return json(await getHistory(env, searchParams), cors, 60);
-        if (pathname === '/') return json({ ok: true, endpoints: ['/api/now', '/api/24h', '/api/history'] }, cors);
+        if (pathname === '/api/records') return json(await cached('records', 600000, () => getRecords(env)), cors, 600);
+        if (pathname === '/') return json({ ok: true, endpoints: ['/api/now', '/api/24h', '/api/history', '/api/records'] }, cors);
         return json({ error: 'No encontrado' }, cors, 0, 404);
       }
 
@@ -77,6 +79,8 @@ export default {
   async scheduled(_event, env) {
     const res = await env.DB.prepare('DELETE FROM readings WHERE ts < ?').bind(Date.now() - RAW_KEEP_MS).run();
     console.log('Limpieza: borradas', res.meta && res.meta.changes, 'lecturas brutas');
+    // Récords de temperatura: solo mira los 2 últimos días (no recorre todo el histórico cada vez).
+    await refreshRecords(env, Date.now() - 2 * 86400000);
   },
 };
 
@@ -337,4 +341,50 @@ function json(data, cors, maxAge = 0, status = 200) {
       'Cache-Control': maxAge ? `public, max-age=${maxAge}` : 'no-store',
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Récords históricos de temperatura
+// ---------------------------------------------------------------------------
+
+// Se queda con el valor más extremo de los dos (para 'temp_min' el menor, para 'temp_max' el mayor).
+export function mergeRecord(key, old, cand) {
+  if (!cand || cand.value === null || cand.value === undefined) return old || null;
+  if (!old) return cand;
+  const better = key === 'temp_min' ? cand.value < old.value : cand.value > old.value;
+  return better ? cand : old;
+}
+
+async function readRecords(env) {
+  const { results } = await env.DB.prepare('SELECT key, value, ts FROM records').all();
+  const out = {};
+  for (const r of results || []) out[r.key] = { value: r.value, ts: r.ts };
+  return out;
+}
+
+// Busca mínima y máxima en las medias por minuto desde `since` y actualiza la tabla si hay récord nuevo.
+async function refreshRecords(env, since) {
+  const pick = (order) => env.DB.prepare(
+    `SELECT minute AS ts, ROUND(temp_sum * 1.0 / n, 1) AS value FROM minutes
+     WHERE minute >= ? AND n > 0 AND temp_sum IS NOT NULL ORDER BY value ${order} LIMIT 1`,
+  ).bind(since).first();
+  const [lo, hi] = await Promise.all([pick('ASC'), pick('DESC')]);
+  const current = await readRecords(env);
+  const stmts = [];
+  for (const [key, cand] of [['temp_min', lo], ['temp_max', hi]]) {
+    const best = mergeRecord(key, current[key], cand);
+    if (best && best !== current[key]) {
+      stmts.push(env.DB.prepare('INSERT INTO records (key, value, ts) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, ts = excluded.ts').bind(key, best.value, best.ts));
+    }
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+}
+
+async function getRecords(env) {
+  let rec = await readRecords(env);
+  if (!rec.temp_min || !rec.temp_max) { // primera vez: recorre todo el histórico una sola vez
+    await refreshRecords(env, 0);
+    rec = await readRecords(env);
+  }
+  return { temp_min: rec.temp_min || null, temp_max: rec.temp_max || null };
 }

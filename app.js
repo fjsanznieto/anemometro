@@ -75,6 +75,13 @@ async function load24h() {
   renderTemp();
 }
 
+async function loadRecords() {
+  try {
+    state.records = await getJSON(`${CONFIG.API}/api/records`);
+    renderTemp();
+  } catch (e) { console.warn('Sin récords de temperatura', e); }
+}
+
 async function loadOpenMeteo() {
   const base = `latitude=${CONFIG.LAT}&longitude=${CONFIG.LON}&timezone=${encodeURIComponent(CONFIG.TZ)}`;
   try {
@@ -204,18 +211,57 @@ function renderTemp() {
   $('water').textContent = water === null ? '--' : `${fmt1(water)}°`;
   $('hum').textContent = hum === null ? '--' : `${fmt0(hum)}%`;
   $('press').textContent = press === null ? '--' : `${fmt0(press)}`;
-  const scale = (t) => Math.max(4, Math.min(100, ((t + 5) / 45) * 100)); // escala del tubo: -5 °C a 40 °C
-  if (air !== null) $('thermo-fill').style.height = `${scale(air)}%`;
-  // Mínima y máxima de hoy (aire), marcadas sobre la barra
+  // Mínima y máxima de hoy (aire)
   const temps = todayPoints().map((p) => p.temp_c).filter((t) => t !== null && !Number.isNaN(t));
   if (air !== null && r) temps.push(air);
-  for (const [id, val, txt] of [['t-max', temps.length ? Math.max(...temps) : null, 'máx'], ['t-min', temps.length ? Math.min(...temps) : null, 'mín']]) {
+  const tMin = temps.length ? Math.min(...temps) : null;
+  const tMax = temps.length ? Math.max(...temps) : null;
+  // Récords de siempre (del servidor). Si hoy se superan, manda lo de hoy.
+  const rec = state.records || {};
+  const rMin = rec.temp_min ? rec.temp_min.value : null;
+  const rMax = rec.temp_max ? rec.temp_max.value : null;
+  // Escala del tubo: de la mínima de siempre a la máxima de siempre (con un poco de margen),
+  // así los valores de hoy no quedan apelotonados.
+  const vals = [air, tMin, tMax, rMin, rMax].filter((v) => v !== null && v !== undefined && !Number.isNaN(v));
+  let lo = vals.length ? Math.floor(Math.min(...vals) - 1) : 5;
+  let hi = vals.length ? Math.ceil(Math.max(...vals) + 1) : 35;
+  if (hi - lo < 12) { const mid = (hi + lo) / 2; lo = Math.floor(mid - 6); hi = Math.ceil(mid + 6); }
+  const scale = (t) => Math.max(0, Math.min(100, ((t - lo) / (hi - lo)) * 100));
+  if (air !== null) $('thermo-fill').style.height = `${Math.max(3, scale(air))}%`;
+  // Números de la escala cada 5 °C (cada 10 si el rango es muy grande)
+  const step = hi - lo > 30 ? 10 : 5;
+  const ticks = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(`<span style="bottom:${scale(t)}%">${t}°</span>`);
+  $('t-ticks').innerHTML = ticks.join('');
+  // Marcas: hoy (color) y récords (gris, discontinuo). Si hoy iguala o bate el récord, se marca solo una vez.
+  const marks = [
+    ['t-max', tMax, `hoy ${fmt1(tMax)}°`],
+    ['t-min', tMin, `hoy ${fmt1(tMin)}°`],
+    ['t-rmax', rMax !== null && (tMax === null || rMax > tMax) ? rMax : null, `réc. ${fmt1(rMax)}°`],
+    ['t-rmin', rMin !== null && (tMin === null || rMin < tMin) ? rMin : null, `réc. ${fmt1(rMin)}°`],
+  ];
+  if (tMax !== null && rMax !== null && tMax >= rMax) marks[0][2] += ' ★';
+  if (tMin !== null && rMin !== null && tMin <= rMin) marks[1][2] += ' ★';
+  const H = 150, GAP = 12; // alto del tubo en px y separación mínima entre textos
+  const shown = [];
+  for (const [id, val, txt] of marks) {
     const el = $(id);
     el.hidden = val === null;
     if (val === null) continue;
     el.style.bottom = `${scale(val)}%`;
-    el.querySelector('span').textContent = `${txt} ${fmt1(val)}°`;
+    el.querySelector('span').textContent = txt;
+    shown.push({ el, y: (scale(val) / 100) * H });
   }
+  // Separa los textos que caerían encima unos de otros (la rayita se queda en su sitio)
+  shown.sort((a, b) => a.y - b.y);
+  const pos = shown.map((m) => m.y);
+  for (let i = 1; i < pos.length; i++) pos[i] = Math.max(pos[i], pos[i - 1] + GAP);
+  const over = pos.length ? Math.max(0, pos[pos.length - 1] - (H + 4)) : 0;
+  for (let i = pos.length - 1; i >= 0; i--) {
+    pos[i] -= over;
+    if (i < pos.length - 1) pos[i] = Math.min(pos[i], pos[i + 1] - GAP);
+  }
+  shown.forEach((m, i) => { m.el.querySelector('span').style.top = `${m.y - pos[i]}px`; });
 }
 
 // Pleamares y bajamares a partir de la serie horaria del nivel del mar (interpolación parabólica).
@@ -415,7 +461,8 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter') openDetail(el.dataset.detail); });
   });
   $('share').addEventListener('click', share);
-  loadNow(); load24h(); loadOpenMeteo();
+  loadNow(); load24h(); loadOpenMeteo(); loadRecords();
+  setInterval(loadRecords, 3600000);
   setInterval(loadNow, CONFIG.NOW_EVERY);
   setInterval(load24h, CONFIG.CHART_EVERY);
   setInterval(loadOpenMeteo, CONFIG.OPENMETEO_EVERY);
