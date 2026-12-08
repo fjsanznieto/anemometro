@@ -1106,11 +1106,11 @@ function nightTip() {
   const now = new Date();
   const h = Number(now.toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: CONFIG.TZ }));
   if (h < 12) return { e: '😴', k: 'nightSleep' }; // pasada la medianoche
-  // Por la tarde-noche: a tomar algo si es viernes, sábado, festivo o víspera de festivo
+  // Por la tarde-noche: a tomar algo si es viernes, sábado o víspera de festivo
   const ymd = (d) => d.toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ });
   const today = ymd(now), tomorrow = ymd(new Date(now.getTime() + 86400000));
   const wd = new Date(`${today}T12:00:00Z`).getUTCDay(); // 5 = viernes, 6 = sábado
-  return wd === 5 || wd === 6 || isHoliday(today) || isHoliday(tomorrow) ? { e: '🍻', k: 'nightDrink' } : { e: '😴', k: 'nightSleep' };
+  return wd === 5 || wd === 6 || isHoliday(tomorrow) ? { e: '🍻', k: 'nightDrink' } : { e: '😴', k: 'nightSleep' };
 }
 // Festivos nacionales y de Andalucía (fijos + Jueves y Viernes Santo). "YYYY-MM-DD".
 function isHoliday(day) {
