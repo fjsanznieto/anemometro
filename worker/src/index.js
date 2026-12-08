@@ -87,7 +87,8 @@ export default {
         }
         if (pathname === '/api/aemet/forecast') {
           if (!env.AEMET_API_KEY) return json({ error: 'Sin clave AEMET' }, cors, 0, 404);
-          return json(await cached('aemet:fc', 1800000, () => aemetForecast(env)), cors, 900);
+          try { return json(await cached('aemet:fc', 1800000, () => aemetForecast(env)), cors, 900); }
+          catch (e) { console.error('Previsión AEMET:', e && e.message); return json({ error: String(e && e.message || e) }, cors, 0, 502); }
         }
         if (pathname === '/api/aemet/harmonie') {
           return json(await cached('aemet:harm', 1200000, () => harmonieIndex()), cors, 600);
@@ -413,11 +414,21 @@ const AEMET_RADARES = ['se', 'sv', 'sa']; // radar regional de Sevilla (se prueb
 const DIRS = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SO: 225, O: 270, NO: 315 };
 
 async function aemetGet(env, path) {
-  const r = await fetch(`${AEMET}${path}`, { headers: { api_key: env.AEMET_API_KEY, Accept: 'application/json' } });
-  if (!r.ok) throw new Error(`AEMET ${r.status}`);
-  const meta = await r.json();
-  if (!meta || !meta.datos) throw new Error(`AEMET sin datos: ${meta && meta.descripcion}`);
-  return fetch(meta.datos);
+  // AEMET a veces rechaza peticiones sin navegador ("User-Agent") o falla a la primera: se reintenta una vez.
+  const head = { api_key: env.AEMET_API_KEY, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; viento-punta-umbria)' };
+  let last;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(`${AEMET}${path}`, { headers: head });
+      if (!r.ok) throw new Error(`AEMET ${r.status}`);
+      const meta = await r.json();
+      if (!meta || !meta.datos) throw new Error(`AEMET sin datos: ${meta && (meta.descripcion || meta.estado)}`);
+      const d = await fetch(meta.datos, { headers: { 'User-Agent': head['User-Agent'] } });
+      if (!d.ok) throw new Error(`AEMET datos ${d.status}`);
+      return d;
+    } catch (e) { last = e; }
+  }
+  throw last;
 }
 
 // Texto en ISO-8859-15 (como lo sirve AEMET) a cadena

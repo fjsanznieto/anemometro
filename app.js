@@ -1014,6 +1014,13 @@ function hourlySeries(src, key) {
   return src.hourly.time.map((t, i) => ({ x: localToDate(t).getTime(), y: src.hourly[key][i] })).filter((p) => p.y !== null);
 }
 
+// Texto centrado cuando una gráfica no tiene datos (p. ej. AEMET no contesta)
+const emptyMsgPlugin = { id: 'emptyMsg', afterDraw(c, _a, o) {
+  if (!o || !o.text) return;
+  const { ctx, chartArea: a } = c; ctx.save(); ctx.fillStyle = '#8a9ab5'; ctx.font = '600 16px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.text, (a.left + a.right) / 2, (a.top + a.bottom) / 2); ctx.restore();
+} };
+
 function openDetail(kind) {
   if (!window.Chart) return;
   let title, datasets, yTitle, tideNow = null;
@@ -1044,9 +1051,12 @@ function openDetail(kind) {
   } else return;
 
   $('detail-title').textContent = title;
+  const empty = datasets.every((d) => !d.data.length);
   if (state.detailChart) state.detailChart.destroy();
   const opts = timeChartOptions({ y: { beginAtZero: kind !== 'tide' && kind !== 'temp', title: { display: true, text: yTitle, color: '#8a9ab5' } } });
   opts.plugins.legend = { display: datasets.length > 1, labels: { color: '#8a9ab5' } };
+  if (kind === 'sky') opts.scales.y.max = 100;
+  if (empty) { const now = Date.now(); Object.assign(opts.scales.x, { min: now, max: now + 36 * 3600000 }); opts.scales.y.max = 100; opts.plugins.emptyMsg = { text: t('noData') + ' (AEMET)' }; }
   if (kind === 'wind') { const now = Date.now(); Object.assign(opts.scales.x, { min: now - 86400000, max: now + (state.meteo ? 12 * 3600000 : 0) }); opts.plugins.dirStrip = { hours: hourlyDirections(state.points) }; opts.plugins.legendGap = { gap: 38 }; }
   if (tideNow) {
     const now = Date.now();
@@ -1057,7 +1067,7 @@ function openDetail(kind) {
       label: `${t('nowWord')} · ${fmt1(tideNow.y)} m ${up ? t('rising') : t('falling')}` };
     opts.layout = { padding: { top: 22 } };
   }
-  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts, plugins: [dayBandsPlugin, dirStripPlugin, nowMarkPlugin, legendGapPlugin] });
+  state.detailChart = new Chart($('detail-chart'), { type: 'line', data: { datasets }, options: opts, plugins: [dayBandsPlugin, dirStripPlugin, nowMarkPlugin, legendGapPlugin, emptyMsgPlugin] });
   $('detail').showModal();
 }
 
