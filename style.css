@@ -163,9 +163,9 @@ dialog h2 { margin: 0 0 12px; font-size: 1rem; }
 /* Valoración para kite (esquina del anemómetro) */
 .kite { display: flex; flex-direction: row; align-items: center; gap: 6px; flex-basis: 100%; }
 .kite > span { font-size: 1.9rem; line-height: 1; }
-.kite > .acts { display: flex; gap: 4px; font-size: .95rem; }
-.acts .act { background: #0d1626; border: 1px solid var(--line); border-radius: 99px; padding: 3px 7px; letter-spacing: 1px; opacity: .75; }
-.acts .act.best { opacity: 1; border-color: #4ade80; }
+.kite > .acts { display: flex; gap: 6px; font-size: 1.15rem; }
+.acts .act { background: #0d1626; border: 1px solid var(--line); border-radius: 99px; padding: 3px 8px; letter-spacing: 1px; }
+#kite-emoji { display: none; }
 .kite small { margin-top: 3px; font-size: .62rem; text-transform: none; letter-spacing: 0; color: var(--text); opacity: .85; }
 
 /* Idioma */
