@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReading, groupMinutes } from '../src/index.js';
+import { parseReading, groupMinutes, findSpike, qualityIssues } from '../src/index.js';
 
 test('convierte unidades de la estación a nudos, °C y hPa', () => {
   const r = parseReading({ windspeedmph: '10', windgustmph: '20', winddir: '360', tempf: '50', baromrelin: '29.92', humidity: '60' }, 0);
@@ -31,4 +31,19 @@ test('acepta coma decimal', () => {
   const r = parseReading({ windspeedmph: '10,00', winddir: '180', tempf: '50,0' }, 0);
   assert.equal(r.wind_kt, 8.7);
   assert.equal(r.temp_c, 10);
+});
+
+test('detecta saltos imposibles solo entre lecturas cercanas', () => {
+  const prev = { ts: 0, wind_kt: 12, temp_c: 20, pressure_hpa: 1013 };
+  assert.match(findSpike(prev, { ts: 5000, wind_kt: 60, temp_c: 20, pressure_hpa: 1013 }), /viento/);
+  assert.match(findSpike(prev, { ts: 5000, wind_kt: 12, temp_c: 31, pressure_hpa: 1013 }), /temperatura/);
+  assert.equal(findSpike(prev, { ts: 5000, wind_kt: 20, temp_c: 21, pressure_hpa: 1013.5 }), null);
+  assert.equal(findSpike(prev, { ts: 10 * 60000, wind_kt: 60, temp_c: 20, pressure_hpa: 1013 }), null);
+});
+
+test('detecta anemómetro y veleta atascados y rachas incoherentes', () => {
+  assert.deepEqual(qualityIssues({ n: 360, distinct_wind: 1, distinct_dir: 1, max_wind: 12 }, null), ['viento_congelado', 'direccion_congelada']);
+  assert.deepEqual(qualityIssues({ n: 360, distinct_wind: 40, distinct_dir: 30, max_wind: 12 }, { wind_kt: 12, gust_kt: 10 }), ['racha_menor_que_media']);
+  assert.deepEqual(qualityIssues({ n: 360, distinct_wind: 1, distinct_dir: 1, max_wind: 0 }, null), []);
+  assert.deepEqual(qualityIssues({ n: 10, distinct_wind: 1, distinct_dir: 1, max_wind: 12 }, null), []);
 });

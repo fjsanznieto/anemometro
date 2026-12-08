@@ -1,0 +1,33 @@
+name: Simulador de la estación
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutos:
+        description: 'Minutos enviando datos (máx. 340)'
+        default: '60'
+      modo:
+        description: 'Condiciones'
+        type: choice
+        options: [realista, tormenta, calma]
+        default: realista
+
+concurrency:
+  group: simulador
+  cancel-in-progress: true
+
+jobs:
+  simular:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Enviar datos simulados
+        env:
+          STATION_PASSKEY: ${{ secrets.STATION_PASSKEY }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          MINUTOS: ${{ inputs.minutos }}
+          MODO: ${{ inputs.modo }}
+        run: node tools/simulador.mjs

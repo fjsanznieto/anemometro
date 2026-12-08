@@ -84,6 +84,29 @@ export default {
 // Recepción
 // ---------------------------------------------------------------------------
 
+let rejectedInARow = 0;
+
+// Saltos imposibles entre dos lecturas seguidas (menos de 2 min entre ellas).
+export function findSpike(prev, r) {
+  if (!prev || r.ts - prev.ts > 2 * 60 * 1000) return null;
+  const diff = (a, b) => (a === null || b === null || a === undefined || b === undefined ? 0 : Math.abs(a - b));
+  if (diff(r.wind_kt, prev.wind_kt) > 30) return `viento ${prev.wind_kt} → ${r.wind_kt} kt`;
+  if (diff(r.temp_c, prev.temp_c) > 5) return `temperatura ${prev.temp_c} → ${r.temp_c} °C`;
+  if (diff(r.pressure_hpa, prev.pressure_hpa) > 5) return `presión ${prev.pressure_hpa} → ${r.pressure_hpa} hPa`;
+  return null;
+}
+
+// Problemas en los últimos 30 min: anemómetro o veleta atascados, rachas incoherentes.
+export function qualityIssues(stats, latest) {
+  const issues = [];
+  if (stats && stats.n >= 60) {
+    if (stats.distinct_wind === 1 && stats.max_wind > 0) issues.push('viento_congelado');
+    if (stats.distinct_dir === 1 && stats.max_wind > 3) issues.push('direccion_congelada');
+  }
+  if (latest && latest.gust_kt !== null && latest.wind_kt !== null && latest.gust_kt < latest.wind_kt) issues.push('racha_menor_que_media');
+  return issues;
+}
+
 async function ingest(request, env, ip) {
   // Cerrojo 1: dirección secreta (si INGEST_TOKEN está configurado).
   if (env.INGEST_TOKEN && new URL(request.url).pathname.replace(/\/$/, '') !== `/in/${env.INGEST_TOKEN}`) {
@@ -122,12 +145,26 @@ async function ingest(request, env, ip) {
     return new Response('Bad Request: faltan viento o dirección', { status: 400 });
   }
 
+  // Control de calidad: descarta saltos imposibles respecto al dato anterior.
+  const prev = await env.DB.prepare('SELECT ts, wind_kt, temp_c, pressure_hpa FROM readings ORDER BY ts DESC LIMIT 1').first();
+  const spike = findSpike(prev, r);
+  if (spike) {
+    rejectedInARow += 1;
+    // Si el "salto" se repite 3 veces seguidas, es un cambio real: se acepta.
+    if (rejectedInARow < 3) {
+      console.warn('Dato descartado por salto imposible:', spike);
+      return new Response('OK', { status: 200 }); // OK para que la estación no reintente
+    }
+  }
+  rejectedInARow = 0;
+
   await env.DB.batch([
     env.DB.prepare(
       `INSERT OR REPLACE INTO readings
-         (ts, wind_kt, gust_kt, max_gust_kt, dir, temp_c, humidity, pressure_hpa, uv, solar_wm2, rain_rate_mm, rain_day_mm)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(r.ts, r.wind_kt, r.gust_kt, r.max_gust_kt, r.dir, r.temp_c, r.humidity, r.pressure_hpa, r.uv, r.solar_wm2, r.rain_rate_mm, r.rain_day_mm),
+         (ts, wind_kt, gust_kt, max_gust_kt, dir, temp_c, humidity, pressure_hpa, uv, solar_wm2, rain_rate_mm, rain_day_mm, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(r.ts, r.wind_kt, r.gust_kt, r.max_gust_kt, r.dir, r.temp_c, r.humidity, r.pressure_hpa, r.uv, r.solar_wm2, r.rain_rate_mm, r.rain_day_mm,
+      String(form.stationtype || '').slice(0, 40) || null),
     minuteUpsert(env.DB, r),
   ]);
   memo.delete('now');
@@ -200,7 +237,22 @@ async function getNow(env) {
   const row = await env.DB.prepare('SELECT * FROM readings ORDER BY ts DESC LIMIT 1').first();
   if (!row) return { online: false, reading: null };
   const age = Date.now() - row.ts;
-  return { online: age < OFFLINE_AFTER_MS, age_s: Math.round(age / 1000), reading: row };
+  const stats = await cached('quality', 60000, () =>
+    env.DB.prepare(
+      `SELECT COUNT(*) AS n, COUNT(DISTINCT wind_kt) AS distinct_wind, COUNT(DISTINCT dir) AS distinct_dir, MAX(wind_kt) AS max_wind
+       FROM readings WHERE ts > ?`
+    ).bind(Date.now() - 30 * 60 * 1000).first()
+  );
+  const issues = qualityIssues(stats, row);
+  return {
+    online: age < OFFLINE_AFTER_MS,
+    age_s: Math.round(age / 1000),
+    // reliable = false si hay que desconfiar del viento (sensor atascado)
+    quality: { reliable: !issues.some((i) => i.endsWith('congelado') || i.endsWith('congelada')), issues },
+    // test = true si el dato viene de un simulador (los simuladores se identifican en stationtype)
+    test: /SIMUL/i.test(row.source || ''),
+    reading: row,
+  };
 }
 
 async function get24h(env, params) {
