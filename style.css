@@ -243,3 +243,11 @@ footer .small { font-size: .75rem; }
 #ds-rise, #ds-set { color: #fbbf24; font-weight: 700; }
 #ds-rise::before, #ds-set::before { content: ''; position: absolute; left: 50%; top: -4px; height: 4px; border-left: 1px solid #fbbf2499; }
 .radar-tabs[hidden], .radar-aemet[hidden], .radarbox[hidden] { display: none; }
+.kite { cursor: pointer; }
+.acts-dlg { width: min(92vw, 460px); }
+.actrow { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.actrow:first-child { border-top: 0; }
+.actrow .big { font-size: 2.6rem; line-height: 1; white-space: nowrap; flex: none; }
+.actrow div { display: flex; flex-direction: column; gap: 3px; }
+.actrow b { font-size: 1.05rem; }
+.actrow small { color: var(--muted); font-size: .8rem; text-transform: none; letter-spacing: 0; }

@@ -344,6 +344,7 @@ function renderWind() {
   $('shore').className = sr ? `shore-tag ${sr.k}` : 'shore-tag';
   $('shore').title = sr ? sr.h : '';
   const k = activityRating(wind, gust, dir);
+  state.acts = k;
   $('kite-emoji').textContent = k.e;
   // Sin texto visible: la frase queda como ayuda al pasar el dedo o el ratón.
   $('kite').title = k.act ? `${t('act_' + k.act)}: ${k.t}` + (model && k.t ? ` (${t('modelLower')})` : '') : '';
@@ -1063,6 +1064,14 @@ function radarTab(which) {
   document.querySelectorAll('#radar-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === which));
 }
 
+const ACT_GUIDE = { kite: 'gKite', beach: 'gBeach', sup: 'gSup' };
+function openActs() {
+  const all = state.acts && state.acts.all;
+  $('acts-list').innerHTML = all ? Object.keys(ACT_ICON).map((a) => `<div class="actrow"><span class="big">${ACT_ICON[a]}${all[a].e}</span>
+    <div><b>${t('act_' + a)}</b><span>${all[a].t}</span><small>${t(ACT_GUIDE[a])}</small></div></div>`).join('') : `<p>${t('noData')}</p>`;
+  $('acts-dlg').showModal();
+}
+
 async function openRadar() {
   clearInterval(radarTimer);
   setupAemetRadar();
@@ -1231,7 +1240,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('share').addEventListener('click', share);
   // Tocar fuera de una ventana (en la zona oscura) la cierra.
-  for (const id of ['detail', 'radar']) {
+  // Tocar los pares de caras abre una ventana con las caras grandes y la explicación.
+  $('kite').addEventListener('click', (e) => { e.stopPropagation(); openActs(); });
+  $('kite').setAttribute('role', 'button'); $('kite').tabIndex = 0;
+  for (const id of ['detail', 'radar', 'acts-dlg']) {
     $(id).addEventListener('click', (e) => {
       const r = $(id).getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $(id).close();
