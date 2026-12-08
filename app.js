@@ -356,12 +356,10 @@ function renderWind() {
     $('arrow').style.transform = `rotate(${dir}deg)`;
     $('dirtxt').textContent = cardinal(dir);
     $('dirdeg').textContent = `${Math.round(dir)}°`;
-    // Dirección escrita junto a la flecha (derecha, sin girar), a un lado del cuerpo de la flecha
-    const r = (dir * Math.PI) / 180, R = 72, side = 21;
-    const x = Math.sin(r) * R + Math.cos(r) * side, y = -Math.cos(r) * R + Math.sin(r) * side;
-    $('dl-card').textContent = cardinal(dir); $('dl-deg').textContent = `${Math.round(dir)}°`;
-    $('dir-label').setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-    $('dir-label').setAttribute('visibility', 'visible');
+    // Dirección escrita dentro de la flecha, a lo largo de ella, girada para que nunca quede boca abajo
+    const fin = (((dir - 90) % 360) + 360) % 360;
+    $('arrow-txt').textContent = `${cardinal(dir)} ${Math.round(dir)}°`;
+    $('arrow-txt').setAttribute('transform', `rotate(${fin <= 90 || fin >= 270 ? -90 : 90} 0 -78)`);
   }
   const sr = shoreRelation(dir);
   $('shore').textContent = sr ? sr.t : '';
