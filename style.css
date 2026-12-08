@@ -252,11 +252,8 @@ footer .small { font-size: .75rem; }
 .actrow b { font-size: 1.05rem; }
 .actrow small { color: var(--muted); font-size: .8rem; text-transform: none; letter-spacing: 0; }
 .supicon { width: 1.15em; height: 1.15em; vertical-align: -0.18em; }
-.dir-label text { text-anchor: middle; fill: #fff; paint-order: stroke; stroke: rgba(11,18,32,.85); stroke-width: 3px; stroke-linejoin: round; }
-#dl-card { font-size: 12px; font-weight: 800; }
-#dl-deg { font-size: 8px; font-weight: 600; fill: #cbd5e1; }
-.dir-label { transition: transform 1s cubic-bezier(.4,0,.2,1); }
 .kt .kn { text-transform: none; }
 .shore-pos { position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%); line-height: 1; }
 .shore-pos .shore-tag { font-size: .8rem; padding: 4px 10px; }
 .wind { padding-bottom: 66px !important; }
+#arrow-txt { fill: #0b1220; font-size: 6.6px; font-weight: 800; text-anchor: middle; letter-spacing: -.1px; }
