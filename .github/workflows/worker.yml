@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # También al cambiar la web, porque el Worker sirve una copia de ella
-    paths: ['worker/**', '.github/workflows/worker.yml', '*.html', '*.js', '*.css', '*.json', '*.webmanifest', 'icons/**', 'sponsors/**', 'tools/copiar-web.sh']
+    paths: ['worker/**', '.github/workflows/worker.yml', 'fondos/**', '*.html', '*.js', '*.css', '*.json', '*.webmanifest', 'icons/**', 'sponsors/**', 'tools/copiar-web.sh']
   pull_request:
     paths: ['worker/**', '.github/workflows/worker.yml']
   workflow_dispatch:

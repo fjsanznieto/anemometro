@@ -943,7 +943,22 @@ function openDetail(kind) {
 // (El mapa estándar de OpenStreetMap dibujaba una línea de límite sobre la costa.)
 // MAP_KM = kilómetros que hay del centro al borde del anillo.
 const MAP_KM = 10, MAP_ZOOM = 13;
-function buildMap() {
+// Fondos guardados en la propia web (fondos/*.jpg): si están, no se pide nada a Esri.
+// costa.jpg: ortofoto PNOA (IGN), 20,8 km de lado centrado en CONFIG; radar.jpg: Sentinel-2 cloudless 2016 (EOX), ~250 km.
+const LOCAL_MAPS = { costa: 'fondos/costa.jpg', radar: 'fondos/radar.jpg' };
+let MAP_CREDIT = 'Esri, Maxar, Earthstar Geographics';
+const imageExists = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(true); i.onerror = () => ok(false); i.src = src; });
+async function buildMap() {
+  if (await imageExists(LOCAL_MAPS.costa)) {
+    const im = `<image href="${LOCAL_MAPS.costa}" x="-100" y="-100" width="200" height="200" preserveAspectRatio="none"/>`;
+    $('map-tiles').innerHTML = im;
+    if ($('wave-map')) $('wave-map').innerHTML = im;
+    MAP_CREDIT = 'PNOA © IGN';
+    applyStaticTexts();
+  } else buildMapTiles();
+}
+
+function buildMapTiles() {
   const g = $('map-tiles');
   if (!g) return;
   const lat = CONFIG.LAT, lon = CONFIG.LON, n = 2 ** MAP_ZOOM;
@@ -1000,6 +1015,9 @@ async function openRadar() {
   };
   const img = (href, x, y, w, op) => `<image href="${href}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(w + 0.3).toFixed(2)}" height="${(w + 0.3).toFixed(2)}"${op ? ` opacity="${op}"` : ''}/>`;
   const tiles = grid(RADAR_Z);
+  if (!$('radar-base').childElementCount && await imageExists(LOCAL_MAPS.radar))
+  { $('radar-base').innerHTML = `<image href="${LOCAL_MAPS.radar}" x="0" y="0" width="${RADAR_VIEW}" height="${RADAR_VIEW}" preserveAspectRatio="none"/>`;
+    $('radar-credit').textContent = 'Sentinel-2 cloudless 2016 by EOX (Copernicus)'; }
   if (!$('radar-base').childElementCount)
     $('radar-base').innerHTML = grid(RADAR_BASE_Z).map(([tx, ty, x, y, w]) => img(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${RADAR_BASE_Z}/${ty}/${tx}`, x, y, w)).join('');
   // La lista de imágenes cambia cada 10 min: no la volvemos a pedir antes
