@@ -67,6 +67,11 @@ Problemas detectados que conviene saber:
 - [ ] **PWA** (manifest + service worker, instalable en el móvil).
 - [ ] Elegir **nombre y dominio**.
 
+### Control de calidad de los datos (8 dic 2026)
+- El servidor descarta saltos imposibles respecto al dato anterior (viento > 30 kt, temperatura > 5 °C o presión > 5 hPa en menos de 2 min); si se repiten 3 veces seguidas se aceptan como cambio real.
+- `/api/now` devuelve `quality`: avisa de anemómetro o veleta atascados (mismo valor en 30 min con viento) y de racha menor que la media. Con sensor atascado la web pasa al modelo y pone "estación en revisión".
+- Datos de otras estaciones (Flecha Extreme, Meteosurfing): solo con permiso de sus dueños y mostrados con su nombre y enlace; nunca copiados ni alterados.
+
 ## 5. Diseño (boceto del 7 feb 2026)
 
 ![Boceto](docs/boceto.jpg)

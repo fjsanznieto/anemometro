@@ -95,13 +95,15 @@ function renderWind() {
   const st = state.now;
   let wind, gust, maxg, dir, model = false;
 
-  if (st && st.reading && st.online) {
+  const reliable = !(st && st.quality && st.quality.reliable === false);
+  if (st && st.reading && st.online && reliable) {
     ({ wind_kt: wind, gust_kt: gust, max_gust_kt: maxg, dir } = st.reading);
     setStatus('live', `En vivo · ${hhmm(new Date(st.reading.ts))}`);
   } else if (state.meteo && state.meteo.current) {
     const c = state.meteo.current;
     wind = c.wind_speed_10m; gust = c.wind_gusts_10m; dir = c.wind_direction_10m; maxg = null; model = true;
-    const ago = st && st.reading ? ` · estación sin datos desde ${hhmm(new Date(st.reading.ts))}` : '';
+    const ago = st && st.reading && st.online && !reliable ? ' · estación en revisión'
+      : st && st.reading ? ` · estación sin datos desde ${hhmm(new Date(st.reading.ts))}` : '';
     setStatus('model', `Modelo${ago}`);
   } else {
     setStatus(st ? 'off' : 'wait', st ? 'Sin datos' : 'Conectando…');
@@ -124,6 +126,8 @@ function renderWind() {
   }
   renderDirRange();
   if (st && st.reading && st.online) renderTemp();
+  const warn = st && st.quality && st.quality.issues && st.quality.issues.includes('racha_menor_que_media');
+  $('gust').title = warn ? 'Dato a revisar: la racha es menor que la media' : '';
 }
 
 function todayPoints() {
