@@ -58,9 +58,7 @@ function kiteRating(wind, gust, dir) {
   return { e: '😬', t: t('kStrong') };
 }
 
-// Otras actividades: playa (público general) y SUP. La elegida se guarda en el móvil.
-const ACTIVITIES = ['kite', 'beach', 'sup'];
-let activity = (() => { try { const a = localStorage.getItem('actividad'); return ACTIVITIES.includes(a) ? a : 'kite'; } catch { return 'kite'; } })();
+// Otras actividades: playa (público general) y SUP. Un solo emoticono dice para qué es buen momento.
 function nowExtras() {
   const r = state.now && state.now.online ? state.now.reading : null;
   const c = state.meteo && state.meteo.current;
@@ -104,16 +102,19 @@ function withTemperature(r) {
   if (x.air !== null && x.air >= 35) return { e: '🥵', t: t('tHot') };
   return r;
 }
+// Elige la actividad para la que es buen momento ahora (las condiciones son casi excluyentes:
+// mucho viento = kite; poco viento y buen tiempo = playa; poco viento y agua tranquila = SUP).
+// Si no es buen momento para ninguna, enseña la cara del problema principal.
+const ACT_ICON = { kite: '🪁', beach: '🏖️', sup: '🏄' };
 function activityRating(wind, gust, dir) {
-  if (activity === 'beach') return beachRating(wind, gust);
-  if (activity === 'sup') return withTemperature(supRating(wind, gust, dir));
-  return withTemperature(kiteRating(wind, gust, dir));
-}
-function setActivity(a) {
-  activity = a;
-  try { localStorage.setItem('actividad', a); } catch { /* sin almacenamiento */ }
-  document.querySelectorAll('#activity button').forEach((b) => b.classList.toggle('on', b.dataset.act === a));
-  renderWind();
+  if (wind === null || wind === undefined) return { e: '·', t: '', act: null, all: null };
+  const r = { kite: withTemperature(kiteRating(wind, gust, dir)), beach: beachRating(wind, gust), sup: withTemperature(supRating(wind, gust, dir)) };
+  const ok = (a, faces) => faces.includes(r[a].e);
+  const order = [['kite', ['😀']], ['beach', ['😀', '😎']], ['sup', ['😀']], ['kite', ['🙂']], ['sup', ['🙂']]];
+  for (const [a, faces] of order) if (ok(a, faces)) return { e: ACT_ICON[a], t: r[a].t, act: a, all: r };
+  // Ninguna: con viento manda el kite (fuerte, racheado, de tierra…); sin viento, la playa (lluvia, frío…)
+  const a = wind >= KITE.MIN ? 'kite' : 'beach';
+  return { ...r[a], act: a, all: r };
 }
 
 const state = { now: null, points: [], meteo: null, marine: null, chart: null, detailChart: null };
@@ -344,8 +345,11 @@ function renderWind() {
   const k = activityRating(wind, gust, dir);
   $('kite-emoji').textContent = k.e;
   // Sin texto visible: la frase queda como ayuda al pasar el dedo o el ratón.
-  $('kite').title = `${t('act_' + activity)}: ${k.t}` + (model && k.t ? ` (${t('modelLower')})` : '');
+  $('kite').title = k.act ? `${t('act_' + k.act)}: ${k.t}` + (model && k.t ? ` (${t('modelLower')})` : '') : '';
   $('kite').setAttribute('aria-label', $('kite').title);
+  // Pistas para cada actividad: icono + cara
+  $('acts').innerHTML = k.all ? Object.keys(ACT_ICON).map((a) =>
+    `<span class="act${a === k.act ? ' best' : ''}" title="${t('act_' + a)}: ${k.all[a].t}">${ACT_ICON[a]}${k.all[a].e}</span>`).join('') : '';
   $('test-banner').hidden = !(st && st.online && st.test);
   // Aviso cuando no hay datos de la estación y se muestra el modelo de previsión.
   $('model-banner').hidden = !model;
@@ -1082,8 +1086,6 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) openDetail(el.dataset.detail); });
   });
   $('share').addEventListener('click', share);
-  document.querySelectorAll('#activity button').forEach((b) => b.addEventListener('click', () => setActivity(b.dataset.act)));
-  setActivity(activity);
   // Tocar fuera de una ventana (en la zona oscura) la cierra.
   for (const id of ['detail', 'radar']) {
     $(id).addEventListener('click', (e) => {
