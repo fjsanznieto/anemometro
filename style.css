@@ -96,6 +96,8 @@ a { color: var(--wind); }
 /* Día */
 .day { grid-area: day; }
 .dayhead, .dayfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); flex-wrap: wrap; }
+.dayhead > span[hidden] { display: none; }
+.dayhead { justify-content: center; }
 .dayhead b, .dayfoot b { color: var(--text); }
 .dayhead > span { display: inline-flex; align-items: center; gap: 6px; }
 .sunicon { width: 34px; height: 30px; flex: none; overflow: visible; }
