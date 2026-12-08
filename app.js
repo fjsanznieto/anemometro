@@ -932,6 +932,11 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) openDetail(el.dataset.detail); });
   });
   $('share').addEventListener('click', share);
+  // Tocar fuera de la ventana (en la zona oscura) la cierra.
+  $('detail').addEventListener('click', (e) => {
+    const r = $('detail').getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('detail').close();
+  });
   loadNow(); load24h(); loadOpenMeteo(); loadRecords(); loadSponsor();
   setInterval(loadRecords, 3600000);
   setInterval(loadNow, CONFIG.NOW_EVERY);
