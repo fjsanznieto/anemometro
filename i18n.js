@@ -37,7 +37,7 @@ const STR = {
     sectors: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'],
     shoreOn: 'De frente desde el mar hacia la playa', shoreSideOn: 'Del mar, en diagonal hacia la playa', shoreSide: 'Paralelo a la orilla',
     shoreSideOff: 'De tierra, en diagonal hacia el mar: cuidado', shoreOff: 'De tierra hacia el mar: peligroso',
-    kTooStrong: 'Peligroso: demasiado viento', kOffshore: 'Viento de tierra: peligroso', kLight: 'Poco viento', kGusty: 'Muy racheado',
+    act_kite: 'Kite', act_beach: 'Playa', act_sup: 'SUP', bRain: 'Probable lluvia', bWindy: 'Mucho viento: vuela la arena', bBreezy: 'Viento molesto: busca resguardo', bCool: 'Fresco para playa', bUv: 'Buen día, protégete del sol (UV muy alto)', bGood: 'Buen día de playa', sOffshore: 'Viento de tierra: te aleja de la orilla', sTooWindy: 'Demasiado viento para SUP', sWaves: 'Mucha ola para SUP', sExpert: 'Viento justo: solo con experiencia', sOk: 'Bien, con algo de viento', sFlat: 'Agua tranquila, ideal para SUP', kTooStrong: 'Peligroso: demasiado viento', kOffshore: 'Viento de tierra: peligroso', kLight: 'Poco viento', kGusty: 'Muy racheado',
     kMarginal: 'Justo: cometa grande o foil', kGood: '¡Buenas condiciones!', kStrong: 'Fuerte: solo expertos',
   },
   en: {
@@ -72,7 +72,7 @@ const STR = {
     sectors: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'],
     shoreOn: 'Straight in from the sea onto the beach', shoreSideOn: 'From the sea, at an angle onto the beach', shoreSide: 'Parallel to the shore',
     shoreSideOff: 'From land, at an angle out to sea: careful', shoreOff: 'From land out to sea: dangerous',
-    kTooStrong: 'Dangerous: too much wind', kOffshore: 'Offshore wind: dangerous', kLight: 'Not enough wind', kGusty: 'Very gusty',
+    act_kite: 'Kite', act_beach: 'Beach', act_sup: 'SUP', bRain: 'Rain likely', bWindy: 'Very windy: blowing sand', bBreezy: 'Annoying wind: find shelter', bCool: 'Cool for the beach', bUv: 'Nice day, protect yourself from the sun (very high UV)', bGood: 'Good beach day', sOffshore: 'Offshore wind: pushes you away from shore', sTooWindy: 'Too windy for SUP', sWaves: 'Too many waves for SUP', sExpert: 'Borderline wind: experienced only', sOk: 'Fine, a bit of wind', sFlat: 'Calm water, perfect for SUP', kTooStrong: 'Dangerous: too much wind', kOffshore: 'Offshore wind: dangerous', kLight: 'Not enough wind', kGusty: 'Very gusty',
     kMarginal: 'Marginal: big kite or foil', kGood: 'Good conditions!', kStrong: 'Strong: experts only',
   },
   fr: {
@@ -107,7 +107,7 @@ const STR = {
     sectors: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'],
     shoreOn: 'De face, de la mer vers la plage', shoreSideOn: 'De la mer, en diagonale vers la plage', shoreSide: 'Parallèle au rivage',
     shoreSideOff: 'De terre, en diagonale vers le large : prudence', shoreOff: 'De terre vers le large : dangereux',
-    kTooStrong: 'Dangereux : trop de vent', kOffshore: 'Vent de terre : dangereux', kLight: 'Pas assez de vent', kGusty: 'Très rafaleux',
+    act_kite: 'Kite', act_beach: 'Plage', act_sup: 'SUP', bRain: 'Pluie probable', bWindy: 'Beaucoup de vent : le sable vole', bBreezy: 'Vent gênant : cherchez un abri', bCool: 'Frais pour la plage', bUv: 'Belle journée, protégez-vous du soleil (UV très élevé)', bGood: 'Belle journée de plage', sOffshore: 'Vent de terre : il vous éloigne du rivage', sTooWindy: 'Trop de vent pour le SUP', sWaves: 'Trop de vagues pour le SUP', sExpert: 'Vent limite : réservé aux expérimentés', sOk: 'Bien, un peu de vent', sFlat: 'Eau calme, idéal pour le SUP', kTooStrong: 'Dangereux : trop de vent', kOffshore: 'Vent de terre : dangereux', kLight: 'Pas assez de vent', kGusty: 'Très rafaleux',
     kMarginal: 'Juste : grande aile ou foil', kGood: 'Bonnes conditions !', kStrong: 'Fort : experts seulement',
   },
   de: {
@@ -142,7 +142,7 @@ const STR = {
     sectors: ['N', 'NNO', 'NO', 'ONO', 'O', 'OSO', 'SO', 'SSO', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'],
     shoreOn: 'Direkt vom Meer auf den Strand', shoreSideOn: 'Vom Meer, schräg auf den Strand', shoreSide: 'Parallel zum Ufer',
     shoreSideOff: 'Vom Land, schräg aufs Meer: Vorsicht', shoreOff: 'Vom Land aufs Meer: gefährlich',
-    kTooStrong: 'Gefährlich: zu viel Wind', kOffshore: 'Ablandiger Wind: gefährlich', kLight: 'Zu wenig Wind', kGusty: 'Sehr böig',
+    act_kite: 'Kite', act_beach: 'Strand', act_sup: 'SUP', bRain: 'Regen wahrscheinlich', bWindy: 'Viel Wind: Sand fliegt', bBreezy: 'Lästiger Wind: Windschutz suchen', bCool: 'Kühl für den Strand', bUv: 'Schöner Tag, Sonnenschutz (UV sehr hoch)', bGood: 'Guter Strandtag', sOffshore: 'Ablandiger Wind: treibt dich vom Ufer weg', sTooWindy: 'Zu viel Wind für SUP', sWaves: 'Zu viele Wellen für SUP', sExpert: 'Grenzwertiger Wind: nur für Erfahrene', sOk: 'Gut, etwas Wind', sFlat: 'Ruhiges Wasser, ideal für SUP', kTooStrong: 'Gefährlich: zu viel Wind', kOffshore: 'Ablandiger Wind: gefährlich', kLight: 'Zu wenig Wind', kGusty: 'Sehr böig',
     kMarginal: 'Knapp: großer Kite oder Foil', kGood: 'Gute Bedingungen!', kStrong: 'Stark: nur für Könner',
   },
   pt: {
@@ -177,7 +177,7 @@ const STR = {
     sectors: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'],
     shoreOn: 'De frente, do mar para a praia', shoreSideOn: 'Do mar, na diagonal para a praia', shoreSide: 'Paralelo à costa',
     shoreSideOff: 'De terra, na diagonal para o mar: cuidado', shoreOff: 'De terra para o mar: perigoso',
-    kTooStrong: 'Perigoso: vento a mais', kOffshore: 'Vento de terra: perigoso', kLight: 'Pouco vento', kGusty: 'Muito irregular',
+    act_kite: 'Kite', act_beach: 'Praia', act_sup: 'SUP', bRain: 'Chuva provável', bWindy: 'Muito vento: a areia voa', bBreezy: 'Vento incómodo: procure abrigo', bCool: 'Fresco para praia', bUv: 'Bom dia, proteja-se do sol (UV muito alto)', bGood: 'Bom dia de praia', sOffshore: 'Vento de terra: afasta-o da costa', sTooWindy: 'Vento a mais para SUP', sWaves: 'Ondas a mais para SUP', sExpert: 'Vento no limite: só com experiência', sOk: 'Bem, com algum vento', sFlat: 'Água calma, ideal para SUP', kTooStrong: 'Perigoso: vento a mais', kOffshore: 'Vento de terra: perigoso', kLight: 'Pouco vento', kGusty: 'Muito irregular',
     kMarginal: 'À justa: kite grande ou foil', kGood: 'Boas condições!', kStrong: 'Forte: só para experientes',
   },
 };

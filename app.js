@@ -58,6 +58,53 @@ function kiteRating(wind, gust, dir) {
   return { e: '😬', t: t('kStrong') };
 }
 
+// Otras actividades: playa (público general) y SUP. La elegida se guarda en el móvil.
+const ACTIVITIES = ['kite', 'beach', 'sup'];
+let activity = (() => { try { const a = localStorage.getItem('actividad'); return ACTIVITIES.includes(a) ? a : 'kite'; } catch { return 'kite'; } })();
+function nowExtras() {
+  const r = state.now && state.now.online ? state.now.reading : null;
+  const c = state.meteo && state.meteo.current;
+  const air = r && r.temp_c !== null && r.temp_c !== undefined ? r.temp_c : c ? c.temperature_2m : null;
+  const uv = r && r.uv !== null && r.uv !== undefined ? r.uv : c && c.uv_index !== undefined ? c.uv_index : null;
+  let rain = null, waveH = null;
+  if (state.meteo && state.meteo.hourly) { const h = state.meteo.hourly; rain = h.precipitation_probability[hourIndex(h.time)]; }
+  if (state.marine && state.marine.hourly) { const h = state.marine.hourly; waveH = h.wave_height[hourIndex(h.time)]; }
+  return { air, uv, rain, waveH, raining: !!(r && r.rain_rate_mm > 0) };
+}
+function beachRating(wind, gust) {
+  if (wind === null || wind === undefined) return { e: '·', t: '' };
+  const x = nowExtras(), g = gust ?? wind;
+  if (x.raining || (x.rain !== null && x.rain >= 60)) return { e: '🌧️', t: t('bRain') };
+  if (wind >= 20 || g >= 28) return { e: '😣', t: t('bWindy') };
+  if (wind >= 12) return { e: '😐', t: t('bBreezy') };
+  if (x.air !== null && x.air < 18) return { e: '🧥', t: t('bCool') };
+  if (x.uv !== null && x.uv >= 8) return { e: '😎', t: t('bUv') };
+  return { e: '😀', t: t('bGood') };
+}
+function supRating(wind, gust, dir) {
+  if (wind === null || wind === undefined) return { e: '·', t: '' };
+  const x = nowExtras(), g = gust ?? wind;
+  const sr = shoreRelation(dir);
+  const offshore = sr !== null && (sr.k === 'off' || sr.k === 'sideoff');
+  if (offshore && wind >= 6) return { e: '⚠️', t: t('sOffshore') };
+  if (wind >= 14 || g >= 18) return { e: '⛔', t: t('sTooWindy') };
+  if (x.waveH !== null && x.waveH >= 1) return { e: '😟', t: t('sWaves') };
+  if (wind >= 9 || g >= 13) return { e: '😬', t: t('sExpert') };
+  if (wind >= 5) return { e: '🙂', t: t('sOk') };
+  return { e: '😀', t: t('sFlat') };
+}
+function activityRating(wind, gust, dir) {
+  if (activity === 'beach') return beachRating(wind, gust);
+  if (activity === 'sup') return supRating(wind, gust, dir);
+  return kiteRating(wind, gust, dir);
+}
+function setActivity(a) {
+  activity = a;
+  try { localStorage.setItem('actividad', a); } catch { /* sin almacenamiento */ }
+  document.querySelectorAll('#activity button').forEach((b) => b.classList.toggle('on', b.dataset.act === a));
+  renderWind();
+}
+
 const state = { now: null, points: [], meteo: null, marine: null, chart: null, detailChart: null };
 
 // ---------------------------------------------------------------------------
@@ -265,10 +312,10 @@ function renderWind() {
   $('shore').textContent = sr ? sr.t : '';
   $('shore').className = sr ? `shore-tag ${sr.k}` : 'shore-tag';
   $('shore').title = sr ? sr.h : '';
-  const k = kiteRating(wind, gust, dir);
+  const k = activityRating(wind, gust, dir);
   $('kite-emoji').textContent = k.e;
   // Sin texto visible: la frase queda como ayuda al pasar el dedo o el ratón.
-  $('kite').title = k.t + (model && k.t ? ` (${t('modelLower')})` : '');
+  $('kite').title = `${t('act_' + activity)}: ${k.t}` + (model && k.t ? ` (${t('modelLower')})` : '');
   $('kite').setAttribute('aria-label', $('kite').title);
   if (wind !== undefined && wind !== null) {
     const b = beaufort(wind);
@@ -384,7 +431,7 @@ function renderPressure(press) {
     else if (tr.d <= -1) { key = 'pFall'; cls = 'p-warn'; }
     else if (tr.d >= 1) { key = 'pRise'; cls = 'p-good'; }
   }
-  const arrow = tr.d === null ? '' : tr.d <= -1 ? ' ↘' : tr.d >= 1 ? ' ↗' : ' →';
+  const arrow = tr.d === null ? '' : tr.d <= -1 ? ' ↘' : tr.d >= 1 ? ' ↗' : '';
   el.textContent = tr.d === null ? `${fmt0(press)} hPa` : t(key) + arrow;
   el.className = tr.d === null ? '' : cls;
   lbl.textContent = tr.d === null ? t('pressure') : `${t('weatherWord')}:`;
@@ -932,6 +979,8 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) openDetail(el.dataset.detail); });
   });
   $('share').addEventListener('click', share);
+  document.querySelectorAll('#activity button').forEach((b) => b.addEventListener('click', () => setActivity(b.dataset.act)));
+  setActivity(activity);
   // Tocar fuera de la ventana (en la zona oscura) la cierra.
   $('detail').addEventListener('click', (e) => {
     const r = $('detail').getBoundingClientRect();
