@@ -217,4 +217,6 @@ function applyStaticTexts() {
   if (f) f.innerHTML = t('footer', { link: '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>' }) + ' · Esri, Maxar, Earthstar Geographics';
   const w = document.getElementById('compass-w');
   if (w) w.textContent = t('sectors')[12];
+  const ww = document.getElementById('wave-w');
+  if (ww) ww.textContent = t('sectors')[12];
 }

@@ -123,11 +123,11 @@ a { color: var(--wind); }
 /* Olas */
 .waves { grid-area: waves; }
 .wavebox { display: flex; gap: 16px; align-items: center; }
-.wavedir { width: 84px; height: 84px; flex: none; }
+.wavedir { width: 96px; height: 96px; flex: none; }
 .wavedir .map-veil { fill: rgba(11, 18, 32, .3); }
 .wavedir .wmap-ring { fill: none; stroke: var(--line); stroke-width: 6; }
 #wave-map { opacity: .8; }
-.wavedir .wn { font-size: 5px; fill: var(--muted); font-weight: 700; }
+.wavedir .wn { font-size: 26px; fill: var(--muted); font-weight: 800; text-anchor: middle; }
 .wavebox .vals { display: flex; gap: 22px; flex-wrap: wrap; }
 #wave-arrow { fill: var(--wind); transition: transform 1s; }
 
