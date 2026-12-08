@@ -961,6 +961,9 @@ function buildMap() {
       g.appendChild(im);
     }
   }
+  // La misma imagen, en pequeño, de fondo en la tarjeta de olas
+  const w = $('wave-map');
+  if (w) w.replaceChildren(...[...g.children].map((c) => c.cloneNode(true)));
 }
 
 function buildTicks() {
