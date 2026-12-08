@@ -91,3 +91,23 @@ test('estadísticas: la clave solo vale en la cabecera X-Stats-Key', async () =>
   const r2 = await worker.fetch(new Request('https://x/api/stats', { headers: { 'X-Stats-Key': 'otra-clave-mal' } }), env, {});
   assert.equal(r2.status, 401);
 });
+
+test('AEMET: predicción horaria a nudos, grados y lluvia por hora', async () => {
+  const { parseAemetHoraria } = await import('../src/index.js');
+  const data = [{ prediccion: { dia: [{
+    fecha: '2026-12-08T00:00:00',
+    vientoAndRachaMax: [
+      { direccion: ['SO'], velocidad: ['20'], periodo: '14' },
+      { value: '37', periodo: '14' },
+      { direccion: ['C'], velocidad: ['0'], periodo: '22' },
+    ],
+    temperatura: [{ value: '17', periodo: '14' }, { value: '13', periodo: '22' }],
+    estadoCielo: [{ value: '12', periodo: '14', descripcion: 'Poco nuboso' }],
+    probPrecipitacion: [{ value: '10', periodo: '1420' }, { value: '40', periodo: '2002' }],
+  }] } }];
+  const { hours } = parseAemetHoraria(data);
+  assert.equal(hours.length, 2);
+  assert.deepEqual(hours[0], { t: '2026-12-08T14:00', wind_kt: 10.8, dir: 225, gust_kt: 20, temp: 17, sky: 'Poco nuboso', rain_prob: 10 });
+  assert.equal(hours[1].dir, null);
+  assert.equal(hours[1].rain_prob, 40);
+});
