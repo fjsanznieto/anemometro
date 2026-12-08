@@ -7,7 +7,7 @@ const CONFIG = {
   NOW_EVERY: 5000,          // dato actual
   CHART_EVERY: 60000,       // gráfica 24 h
   OPENMETEO_EVERY: 15 * 60000,
-  VERSION_EVERY: 5 * 60000,  // mira si hay una versión nueva de la web
+  VERSION_EVERY: 60000,      // mira si hay una versión nueva de la web
 };
 // Permite probar contra otro servidor: index.html?api=http://localhost:8787
 const apiParam = new URLSearchParams(location.search).get('api');
@@ -87,20 +87,32 @@ async function load24h() {
   renderTemp();
 }
 
-// Versión nueva de la web: compara los ficheros de la web con los que se cargaron al abrirla.
-// Si alguno ha cambiado (se ha publicado un cambio), recarga la página sola.
+// Versión nueva de la web: mira cada minuto (y al volver a la app) si los ficheros de la web han cambiado.
+// Usa solo las cabeceras (ETag / Last-Modified), así no se descarga nada; si no las hay, compara el contenido.
+// Si algo ha cambiado (se ha publicado una versión), recarga la página sola.
 const WEB_FILES = ['index.html', 'app.js', 'i18n.js', 'style.css'];
 let webFingerprint = null;
+async function fileSignature(f) {
+  try {
+    const r = await fetch(f, { method: 'HEAD', cache: 'no-store' });
+    const sig = r.ok && (r.headers.get('etag') || r.headers.get('last-modified'));
+    if (sig) return sig;
+  } catch { /* sigue con el contenido */ }
+  const r = await fetch(f, { cache: 'no-store' });
+  if (!r.ok) throw new Error(String(r.status));
+  let h = 0;
+  for (const ch of await r.text()) h = (Math.imul(h, 31) + ch.codePointAt(0)) | 0;
+  return String(h);
+}
 async function checkNewVersion() {
   try {
-    const texts = await Promise.all(WEB_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(r.status)))));
-    let h = 0;
-    for (const ch of texts.join('\u0000')) h = (Math.imul(h, 31) + ch.codePointAt(0)) | 0;
-    if (webFingerprint === null) { webFingerprint = h; return; }
-    if (h === webFingerprint) return;
-    // Evita recargas en bucle si el servidor aún está repartiendo la versión nueva
-    const last = Number(sessionStorage.getItem('reloadedAt') || 0);
-    if (Date.now() - last < 10 * 60000) return;
+    const sig = (await Promise.all(WEB_FILES.map(fileSignature))).join('|');
+    if (webFingerprint === null) { webFingerprint = sig; return; }
+    if (sig === webFingerprint) return;
+    // Evita bucles: no recarga dos veces hacia la misma versión ni más de una vez por minuto
+    if (sessionStorage.getItem('reloadedTo') === sig) { webFingerprint = sig; return; }
+    if (Date.now() - Number(sessionStorage.getItem('reloadedAt') || 0) < 60000) return;
+    sessionStorage.setItem('reloadedTo', sig);
     sessionStorage.setItem('reloadedAt', String(Date.now()));
     location.reload();
   } catch (e) { /* sin conexión: ya se mirará luego */ }
@@ -599,4 +611,6 @@ document.addEventListener('DOMContentLoaded', () => {
   checkNewVersion();
   setInterval(checkNewVersion, CONFIG.VERSION_EVERY);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewVersion(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) checkNewVersion(); }); // vuelta desde la caché del navegador
+  window.addEventListener('focus', checkNewVersion);
 });
