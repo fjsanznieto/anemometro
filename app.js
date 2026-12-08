@@ -133,6 +133,12 @@ function renderWind() {
 
   $('wind').textContent = fmt1(wind);
   $('wind').style.color = wind !== undefined ? windColor(wind) : '';
+  // La flecha toma el mismo color que la fuerza del viento
+  if (wind !== undefined && wind !== null) {
+    const c = windColor(wind);
+    $('arrow').style.fill = c;
+    $('arrow').style.filter = `drop-shadow(0 0 6px ${c})`;
+  }
   $('gust').textContent = fmt1(gust);
   $('maxgust').textContent = fmt1(maxg);
   if (dir !== undefined && dir !== null) {
