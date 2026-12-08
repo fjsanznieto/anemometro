@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReading, groupMinutes, findSpike, qualityIssues } from '../src/index.js';
+import { parseReading, groupMinutes, findSpike, qualityIssues, mergeRecord } from '../src/index.js';
 
 test('convierte unidades de la estación a nudos, °C y hPa', () => {
   const r = parseReading({ windspeedmph: '10', windgustmph: '20', winddir: '360', tempf: '50', baromrelin: '29.92', humidity: '60' }, 0);
@@ -46,4 +46,12 @@ test('detecta anemómetro y veleta atascados y rachas incoherentes', () => {
   assert.deepEqual(qualityIssues({ n: 360, distinct_wind: 40, distinct_dir: 30, max_wind: 12 }, { wind_kt: 12, gust_kt: 10 }), ['racha_menor_que_media']);
   assert.deepEqual(qualityIssues({ n: 360, distinct_wind: 1, distinct_dir: 1, max_wind: 0 }, null), []);
   assert.deepEqual(qualityIssues({ n: 10, distinct_wind: 1, distinct_dir: 1, max_wind: 12 }, null), []);
+});
+
+test('los récords de temperatura solo cambian si se superan', () => {
+  const old = { value: 5, ts: 1 };
+  assert.equal(mergeRecord('temp_min', old, { value: 6, ts: 2 }), old);
+  assert.deepEqual(mergeRecord('temp_min', old, { value: 3, ts: 2 }), { value: 3, ts: 2 });
+  assert.deepEqual(mergeRecord('temp_max', { value: 30, ts: 1 }, { value: 31, ts: 2 }), { value: 31, ts: 2 });
+  assert.equal(mergeRecord('temp_max', null, null), null);
 });

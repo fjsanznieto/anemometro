@@ -24,6 +24,26 @@ const BEAUFORT_TXT = ['Calma', 'Ventolina', 'Flojito', 'Flojo', 'Bonancible', 'F
 const beaufort = (kt) => { let b = 0; while (b < BEAUFORT.length && kt >= BEAUFORT[b]) b++; return b; };
 const windColor = (kt) => (kt < 8 ? '#94a3b8' : kt < 12 ? '#60a5fa' : kt < 19 ? '#22c55e' : kt < 25 ? '#eab308' : kt < 32 ? '#f97316' : '#ef4444');
 
+// Valoración para kite en Punta Umbría. La playa mira al sur-suroeste:
+// viento del norte (de tierra, "offshore") te aleja de la orilla y es peligroso.
+const KITE = {
+  OFFSHORE_FROM: 290, OFFSHORE_TO: 70,   // sector de viento de tierra (grados, pasando por el norte)
+  MIN: 8, GOOD_MIN: 13, GOOD_MAX: 24, STRONG_MAX: 31, // nudos
+  GUSTY: 12,                              // racha - media que hace el viento muy irregular
+};
+function kiteRating(wind, gust, dir) {
+  if (wind === null || wind === undefined) return { e: '·', t: '' };
+  const offshore = dir !== null && dir !== undefined && (dir >= KITE.OFFSHORE_FROM || dir <= KITE.OFFSHORE_TO);
+  const g = gust ?? wind;
+  if (wind > KITE.STRONG_MAX || g > KITE.STRONG_MAX + 7) return { e: '⛔', t: 'Peligroso: demasiado viento' };
+  if (offshore && wind >= KITE.MIN) return { e: '⚠️', t: 'Viento de tierra: peligroso' };
+  if (wind < KITE.MIN) return { e: '😴', t: 'Poco viento' };
+  if (g - wind > KITE.GUSTY) return { e: '😟', t: 'Muy racheado' };
+  if (wind < KITE.GOOD_MIN) return { e: '🙂', t: 'Justo: cometa grande o foil' };
+  if (wind <= KITE.GOOD_MAX) return { e: '😀', t: '¡Buenas condiciones!' };
+  return { e: '😬', t: 'Fuerte: solo expertos' };
+}
+
 const state = { now: null, points: [], meteo: null, marine: null, chart: null, detailChart: null };
 
 // ---------------------------------------------------------------------------
@@ -52,6 +72,14 @@ async function load24h() {
   } catch (e) { console.warn('Sin gráfica 24 h', e); }
   renderChart();
   renderWind();
+  renderTemp();
+}
+
+async function loadRecords() {
+  try {
+    state.records = await getJSON(`${CONFIG.API}/api/records`);
+    renderTemp();
+  } catch (e) { console.warn('Sin récords de temperatura', e); }
 }
 
 async function loadOpenMeteo() {
@@ -112,6 +140,12 @@ function renderWind() {
 
   $('wind').textContent = fmt1(wind);
   $('wind').style.color = wind !== undefined ? windColor(wind) : '';
+  // La flecha toma el mismo color que la fuerza del viento
+  if (wind !== undefined && wind !== null) {
+    const c = windColor(wind);
+    $('arrow').style.fill = c;
+    $('arrow').style.filter = `drop-shadow(0 0 6px ${c})`;
+  }
   $('gust').textContent = fmt1(gust);
   $('maxgust').textContent = fmt1(maxg);
   if (dir !== undefined && dir !== null) {
@@ -120,6 +154,11 @@ function renderWind() {
     $('dirtxt').textContent = cardinal(dir);
     $('dirdeg').textContent = `${Math.round(dir)}°`;
   }
+  const k = kiteRating(wind, gust, dir);
+  $('kite-emoji').textContent = k.e;
+  // Sin texto visible: la frase queda como ayuda al pasar el dedo o el ratón.
+  $('kite').title = k.t + (model && k.t ? ' (modelo)' : '');
+  $('kite').setAttribute('aria-label', $('kite').title);
   if (wind !== undefined && wind !== null) {
     const b = beaufort(wind);
     $('beaufort').textContent = `${b} Beaufort · ${BEAUFORT_TXT[b]}${model ? ' · modelo' : ''}`;
@@ -136,17 +175,28 @@ function todayPoints() {
   return state.points.filter((p) => new Date(p.t).toLocaleDateString('sv-SE', { timeZone: CONFIG.TZ }) === today);
 }
 
-// Arco con el abanico de direcciones de los últimos 15 minutos.
+// Mapa de calor sobre el anillo: 16 sectores con las últimas 2 h.
+// Opacidad = cuánto tiempo ha soplado de ese sector; color = fuerza media en ese sector.
 function renderDirRange() {
-  const last = state.points.slice(-3).map((p) => p.dir);
-  const el = $('dir-range');
-  if (last.length < 2) { el.setAttribute('d', ''); return; }
-  const ref = last[last.length - 1];
-  const rel = last.map((d) => ((d - ref + 540) % 360) - 180);
-  const a0 = ref + Math.min(...rel) - 4, a1 = ref + Math.max(...rel) + 4;
-  const p = (a) => [96 * Math.sin((a * Math.PI) / 180), -96 * Math.cos((a * Math.PI) / 180)];
-  const [x0, y0] = p(a0), [x1, y1] = p(a1);
-  el.setAttribute('d', `M${x0},${y0} A96,96 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1}`);
+  const g = $('dir-heat');
+  const pts = state.points.filter((p) => p.t > Date.now() - 2 * 3600000);
+  g.querySelectorAll('path').forEach((el) => el.remove());
+  if (!pts.length) return;
+  const n = new Array(16).fill(0), sum = new Array(16).fill(0);
+  for (const p of pts) { const i = Math.round(p.dir / 22.5) % 16; n[i]++; sum[i] += p.wind_kt; }
+  const max = Math.max(...n);
+  const xy = (a) => [96 * Math.sin((a * Math.PI) / 180), -96 * Math.cos((a * Math.PI) / 180)];
+  for (let i = 0; i < 16; i++) {
+    if (!n[i]) continue;
+    const a0 = i * 22.5 - 11, a1 = i * 22.5 + 11;
+    const [x0, y0] = xy(a0), [x1, y1] = xy(a1);
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.setAttribute('d', `M${x0},${y0} A96,96 0 0 1 ${x1},${y1}`);
+    el.setAttribute('class', 'heat');
+    el.style.stroke = windColor(sum[i] / n[i]);
+    el.style.strokeOpacity = (0.2 + 0.8 * (n[i] / max)).toFixed(2);
+    g.appendChild(el);
+  }
 }
 
 function renderTemp() {
@@ -161,7 +211,57 @@ function renderTemp() {
   $('water').textContent = water === null ? '--' : `${fmt1(water)}°`;
   $('hum').textContent = hum === null ? '--' : `${fmt0(hum)}%`;
   $('press').textContent = press === null ? '--' : `${fmt0(press)}`;
-  if (air !== null) $('thermo-fill').style.height = `${Math.max(4, Math.min(100, ((air + 5) / 45) * 100))}%`;
+  // Mínima y máxima de hoy (aire)
+  const temps = todayPoints().map((p) => p.temp_c).filter((t) => t !== null && !Number.isNaN(t));
+  if (air !== null && r) temps.push(air);
+  const tMin = temps.length ? Math.min(...temps) : null;
+  const tMax = temps.length ? Math.max(...temps) : null;
+  // Récords de siempre (del servidor). Si hoy se superan, manda lo de hoy.
+  const rec = state.records || {};
+  const rMin = rec.temp_min ? rec.temp_min.value : null;
+  const rMax = rec.temp_max ? rec.temp_max.value : null;
+  // Escala del tubo: de la mínima de siempre a la máxima de siempre (con un poco de margen),
+  // así los valores de hoy no quedan apelotonados.
+  const vals = [air, tMin, tMax, rMin, rMax].filter((v) => v !== null && v !== undefined && !Number.isNaN(v));
+  let lo = vals.length ? Math.floor(Math.min(...vals) - 1) : 5;
+  let hi = vals.length ? Math.ceil(Math.max(...vals) + 1) : 35;
+  if (hi - lo < 12) { const mid = (hi + lo) / 2; lo = Math.floor(mid - 6); hi = Math.ceil(mid + 6); }
+  const scale = (t) => Math.max(0, Math.min(100, ((t - lo) / (hi - lo)) * 100));
+  if (air !== null) $('thermo-fill').style.height = `${Math.max(3, scale(air))}%`;
+  // Números de la escala cada 5 °C (cada 10 si el rango es muy grande)
+  const step = hi - lo > 30 ? 10 : 5;
+  const ticks = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(`<span style="bottom:${scale(t)}%">${t}°</span>`);
+  $('t-ticks').innerHTML = ticks.join('');
+  // Marcas: hoy (color) y récords (gris, discontinuo). Si hoy iguala o bate el récord, se marca solo una vez.
+  const marks = [
+    ['t-max', tMax, `hoy ${fmt1(tMax)}°`],
+    ['t-min', tMin, `hoy ${fmt1(tMin)}°`],
+    ['t-rmax', rMax !== null && (tMax === null || rMax > tMax) ? rMax : null, `réc. ${fmt1(rMax)}°`],
+    ['t-rmin', rMin !== null && (tMin === null || rMin < tMin) ? rMin : null, `réc. ${fmt1(rMin)}°`],
+  ];
+  if (tMax !== null && rMax !== null && tMax >= rMax) marks[0][2] += ' ★';
+  if (tMin !== null && rMin !== null && tMin <= rMin) marks[1][2] += ' ★';
+  const H = 150, GAP = 12; // alto del tubo en px y separación mínima entre textos
+  const shown = [];
+  for (const [id, val, txt] of marks) {
+    const el = $(id);
+    el.hidden = val === null;
+    if (val === null) continue;
+    el.style.bottom = `${scale(val)}%`;
+    el.querySelector('span').textContent = txt;
+    shown.push({ el, y: (scale(val) / 100) * H });
+  }
+  // Separa los textos que caerían encima unos de otros (la rayita se queda en su sitio)
+  shown.sort((a, b) => a.y - b.y);
+  const pos = shown.map((m) => m.y);
+  for (let i = 1; i < pos.length; i++) pos[i] = Math.max(pos[i], pos[i - 1] + GAP);
+  const over = pos.length ? Math.max(0, pos[pos.length - 1] - (H + 4)) : 0;
+  for (let i = pos.length - 1; i >= 0; i--) {
+    pos[i] -= over;
+    if (i < pos.length - 1) pos[i] = Math.min(pos[i], pos[i + 1] - GAP);
+  }
+  shown.forEach((m, i) => { m.el.querySelector('span').style.top = `${m.y - pos[i]}px`; });
 }
 
 // Pleamares y bajamares a partir de la serie horaria del nivel del mar (interpolación parabólica).
@@ -361,7 +461,8 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter') openDetail(el.dataset.detail); });
   });
   $('share').addEventListener('click', share);
-  loadNow(); load24h(); loadOpenMeteo();
+  loadNow(); load24h(); loadOpenMeteo(); loadRecords();
+  setInterval(loadRecords, 3600000);
   setInterval(loadNow, CONFIG.NOW_EVERY);
   setInterval(load24h, CONFIG.CHART_EVERY);
   setInterval(loadOpenMeteo, CONFIG.OPENMETEO_EVERY);

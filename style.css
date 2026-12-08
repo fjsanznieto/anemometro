@@ -42,8 +42,8 @@ a { color: var(--wind); }
 #compass .tick { stroke: #3a4a68; stroke-width: 2; }
 #compass .tick.major { stroke: #5b6f94; stroke-width: 3; }
 #compass .card-n { fill: var(--muted); font-size: 12px; font-weight: 800; text-anchor: middle; }
-#compass .range { fill: none; stroke: var(--wind); stroke-opacity: .5; stroke-width: 8; stroke-linecap: round; }
-#arrow { fill: var(--wind); transition: transform 1s cubic-bezier(.4,0,.2,1); filter: drop-shadow(0 0 6px rgba(56,189,248,.6)); }
+#compass .heat { fill: none; stroke-width: 11; stroke-linecap: butt; transition: stroke-opacity 1s, stroke 1s; }
+#arrow { fill: var(--wind); transition: transform 1s cubic-bezier(.4,0,.2,1), fill .5s; filter: drop-shadow(0 0 6px rgba(56,189,248,.6)); }
 .wind-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
 .kt b { font-size: clamp(3.2rem, 14vw, 5rem); line-height: 1; font-variant-numeric: tabular-nums; transition: color .5s; }
 .kt small { margin-top: -2px; }
@@ -54,7 +54,10 @@ a { color: var(--wind); }
 
 /* Termómetro */
 .temp { grid-area: temp; }
-.thermo { display: flex; gap: 14px; }
+.thermo { display: flex; gap: 8px; }
+.temp .vals { min-width: 0; }
+.temp .vals b { font-size: 1.2rem; }
+.temp .vals small { font-size: .62rem; }
 .tube { width: 14px; height: 150px; border-radius: 8px; background: #0d1626; border: 2px solid var(--line); position: relative; overflow: hidden; flex: none; }
 #thermo-fill { position: absolute; bottom: 0; left: 0; right: 0; height: 0; background: linear-gradient(#f97316, #38bdf8); transition: height 1s; }
 
@@ -89,6 +92,8 @@ a { color: var(--wind); }
 .waves { grid-area: waves; }
 .wavebox { display: flex; gap: 16px; align-items: center; }
 .wavedir { width: 70px; height: 70px; flex: none; }
+.wavedir .shore { fill: none; stroke: #e8c37a; stroke-width: 3; stroke-linecap: round; opacity: .8; }
+.wavedir .wn { font-size: 5px; fill: var(--muted); font-weight: 700; }
 .wavebox .vals { display: flex; gap: 22px; flex-wrap: wrap; }
 #wave-arrow { fill: var(--wind); transition: transform 1s; }
 
@@ -104,3 +109,23 @@ dialog h2 { margin: 0 0 12px; font-size: 1rem; }
   background: repeating-linear-gradient(135deg, #713f12 0 12px, #854d0e 12px 24px); color: #fef3c7; border: 1px solid #eab308; }
 .test-banner[hidden] { display: none; }
 .grid .card.wind .pill.test { background: #854d0e; color: #fef3c7; }
+
+/* Mínima y máxima del día sobre el termómetro */
+.tubewrap { position: relative; width: 100px; height: 150px; flex: none; }
+.tubewrap .tube { position: absolute; left: 24px; top: 0; }
+.tticks { position: absolute; left: 0; top: 2px; bottom: 2px; width: 24px; }
+.tticks span { position: absolute; right: 5px; transform: translateY(50%); font-size: .62rem; color: var(--muted); line-height: 1; }
+.tticks span::after { content: ''; position: absolute; right: -5px; top: 50%; width: 4px; border-top: 1px solid var(--line); }
+.tmark { position: absolute; left: 24px; right: 0; height: 0; transition: bottom 1s; }
+.tmark i { position: absolute; left: -3px; width: 24px; height: 0; border-top: 2px solid; }
+.tmark span { position: absolute; left: 22px; top: 0; transform: translateY(-50%); font-size: .68rem; font-weight: 700; white-space: nowrap; line-height: 1; }
+.tmark.max { color: #fb923c; } .tmark.min { color: #60a5fa; }
+.tmark.rec { color: var(--muted); }
+.tmark.rec i { border-top: 2px dashed; width: 22px; left: -1px; }
+.tmark.rec span { font-weight: 600; font-size: .62rem; }
+.tmark[hidden] { display: none; }
+
+/* Valoración para kite (esquina del anemómetro) */
+.kite { position: absolute; top: 10px; right: 12px; display: flex; flex-direction: column; align-items: center; max-width: 110px; text-align: center; }
+.kite span { font-size: 2.2rem; line-height: 1; }
+.kite small { margin-top: 3px; font-size: .62rem; text-transform: none; letter-spacing: 0; color: var(--text); opacity: .85; }

@@ -72,6 +72,11 @@ Problemas detectados que conviene saber:
 - `/api/now` devuelve `quality`: avisa de anemómetro o veleta atascados (mismo valor en 30 min con viento) y de racha menor que la media. Con sensor atascado la web pasa al modelo y pone "estación en revisión".
 - Datos de otras estaciones (Flecha Extreme, Meteosurfing): solo con permiso de sus dueños y mostrados con su nombre y enlace; nunca copiados ni alterados.
 
+### Valoración para kite (emoticono en el anemómetro)
+Reglas en `app.js` (objeto `KITE`, fácil de ajustar): < 8 kt 😴 · 8–12 🙂 justo · 13–24 😀 buenas · 25–31 😬 solo expertos ·
+> 31 kt o racha > 38 ⛔ · racha − media > 12 😟 muy racheado · viento de tierra (290°–70°, pasando por el norte) ⚠️ peligroso.
+Sector de viento de tierra supuesto por la orientación de la playa (mira al SSO): **pendiente de que Javi lo confirme**.
+
 ## 5. Diseño (boceto del 7 feb 2026)
 
 ![Boceto](docs/boceto.jpg)
@@ -79,11 +84,11 @@ Problemas detectados que conviene saber:
 Pantalla principal, con cabecera de fecha y hora. **Cada widget abre su propia gráfica.**
 
 - **Brújula**: dirección del viento con flecha y grados (en el boceto, 230°), nudos medios y racha máxima en el centro ("14 nudos / 29 máx"), arco con la "ventana" de la cometa y marca del sol.
-- **Termómetro**: aire (30 °C) y agua (15 °C), más humedad (50 %).
+- **Termómetro**: aire (30 °C) y agua (15 °C), más humedad (50 %). Hecho: escala con números; el tubo va de la mínima a la máxima de siempre (GET /api/records, tabla records que actualiza la tarea diaria), con marcas de hoy y de récord.
 - **Barra de marea**: altura actual (0,7 m) con flecha de subida/bajada, próxima pleamar (20:30, 0,9 m) y bajamar (3:30, −0,8 m).
 - **Franja del día**: amanecer y atardecer, horas de luz, hora actual, nubosidad y probabilidad de lluvia, fase de la luna (20 %), caritas de valoración; enlaza a la gráfica del radar de lluvia.
 - **Gráfica 24 h**: de la misma hora de ayer a ahora, con media y racha y la medianoche marcada.
-- **Olas**: dirección, altura y periodo.
+- **Olas**: dirección, altura y periodo. La flecha apunta hacia donde van las olas; la línea de arena es la playa (orientada al SSO) y el texto dice de dónde vienen.
 - **Alertas por Telegram**.
 
 ## 6. Ideas (backlog)
