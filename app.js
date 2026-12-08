@@ -641,7 +641,7 @@ function renderCorners() {
     for (let i = 0; i < s.length - 1; i++) {
       if (x >= s[i].x && x <= s[i + 1].x) {
         const v = s[i].y + ((s[i + 1].y - s[i].y) * (x - s[i].x)) / (s[i + 1].x - s[i].x);
-        fc = `🔮 <small class="cu">+1 h</small> <span style="color:${windColor(v)}">${Math.round(v)}</span> <small class="cu">kn</small>`; break;
+        fc = `🔮<sup class="in1h">+1h</sup> <span style="color:${windColor(v)}">${Math.round(v)}</span> <small class="cu">kn</small>`; break;
       }
     }
   }
