@@ -194,7 +194,7 @@ async function loadOpenMeteo() {
   try {
     state.meteo = await getJSON(`https://api.open-meteo.com/v1/forecast?${base}&wind_speed_unit=kn&forecast_days=2` +
       '&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,relative_humidity_2m,surface_pressure,uv_index' +
-      '&hourly=cloud_cover,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m' +
+      '&hourly=cloud_cover,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure' +
       '&daily=sunrise,sunset,daylight_duration', 12000);
   } catch (e) { console.warn('Open-Meteo previsión', e); }
   try {
@@ -358,6 +358,40 @@ function renderUvRain() {
   }
 }
 
+// Presión: en vez del número suelto, cómo cambia en las últimas 3 horas y qué suele significar.
+// Baja rápido = llega viento o mal tiempo; sube = tiempo más estable.
+function pressureTrend(press) {
+  if (press === null || press === undefined) return null;
+  const ago = Date.now() - 3 * 3600000;
+  let past = null;
+  const pts = state.points.filter((p) => p.pressure_hpa !== null && p.pressure_hpa !== undefined && Math.abs(p.t - ago) < 20 * 60000);
+  if (pts.length) past = pts.reduce((a, b) => (Math.abs(b.t - ago) < Math.abs(a.t - ago) ? b : a)).pressure_hpa;
+  else if (state.meteo && state.meteo.hourly && state.meteo.hourly.surface_pressure) {
+    const h = state.meteo.hourly, i = hourIndex(h.time);
+    if (i >= 3) past = h.surface_pressure[i - 3];
+  }
+  if (past === null || past === undefined) return { d: null };
+  return { d: press - past };
+}
+function renderPressure(press) {
+  const tr = pressureTrend(press);
+  const el = $('press'), lbl = $('press-lbl');
+  el.className = '';
+  if (!tr) { el.textContent = '--'; lbl.textContent = t('pressure'); return; }
+  let key = 'pStable', cls = 'p-ok';
+  if (tr.d !== null) {
+    if (tr.d <= -3) { key = 'pFallFast'; cls = 'p-bad'; }
+    else if (tr.d <= -1) { key = 'pFall'; cls = 'p-warn'; }
+    else if (tr.d >= 1) { key = 'pRise'; cls = 'p-good'; }
+  }
+  const arrow = tr.d === null ? '' : tr.d <= -1 ? ' ↘' : tr.d >= 1 ? ' ↗' : ' →';
+  el.textContent = tr.d === null ? `${fmt0(press)} hPa` : t(key) + arrow;
+  el.className = tr.d === null ? '' : cls;
+  lbl.textContent = tr.d === null ? t('pressure') : `${t('weatherWord')}:`;
+  const dTxt = tr.d === null ? '' : ` (${tr.d > 0 ? '+' : ''}${fmt1(tr.d)} hPa ${t('in3h')})`;
+  $('press-wrap').title = `${t('pressure')}: ${fmt0(press)} hPa${dTxt}. ${t('pressHelp')}`;
+}
+
 function renderTemp() {
   const r = state.now && state.now.online ? state.now.reading : null;
   const c = state.meteo && state.meteo.current;
@@ -373,7 +407,7 @@ function renderTemp() {
   const fl = feelsLike(air, hum, windKmh);
   $('feels').textContent = fl === null ? '--' : `${fmt1(fl)}°`;
   renderUvRain();
-  $('press').textContent = press === null ? '--' : `${fmt0(press)}`;
+  renderPressure(press);
   // Mínima y máxima de hoy (aire)
   const temps = todayPoints().map((p) => p.temp_c).filter((t) => t !== null && !Number.isNaN(t));
   if (air !== null && r) temps.push(air);
@@ -754,6 +788,33 @@ function openDetail(kind) {
 // ---------------------------------------------------------------------------
 // Arranque
 // ---------------------------------------------------------------------------
+// Fondo de la brújula: mapa de la costa (teselas de OpenStreetMap), oscurecido y recortado en círculo.
+// MAP_KM = kilómetros que hay del centro al borde del anillo.
+const MAP_KM = 3, MAP_ZOOM = 14;
+function buildMap() {
+  const g = $('map-tiles');
+  if (!g) return;
+  const lat = CONFIG.LAT, lon = CONFIG.LON, n = 2 ** MAP_ZOOM;
+  const fx = ((lon + 180) / 360) * n;
+  const lr = (lat * Math.PI) / 180;
+  const fy = ((1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2) * n;
+  const tileKm = (40075.016 * Math.cos(lr)) / n;
+  const T = (tileKm * 96) / MAP_KM; // tamaño de una tesela en unidades de la brújula
+  const span = Math.ceil(100 / T);
+  for (let tx = Math.floor(fx) - span; tx <= Math.floor(fx) + span; tx++) {
+    for (let ty = Math.floor(fy) - span; ty <= Math.floor(fy) + span; ty++) {
+      const x = (tx - fx) * T, y = (ty - fy) * T;
+      if (x > 100 || y > 100 || x + T < -100 || y + T < -100) continue;
+      const im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+      im.setAttribute('href', `https://tile.openstreetmap.org/${MAP_ZOOM}/${tx}/${ty}.png`);
+      im.setAttribute('x', x.toFixed(2)); im.setAttribute('y', y.toFixed(2));
+      im.setAttribute('width', (T + 0.3).toFixed(2)); im.setAttribute('height', (T + 0.3).toFixed(2));
+      im.setAttribute('preserveAspectRatio', 'none');
+      g.appendChild(im);
+    }
+  }
+}
+
 function buildTicks() {
   const g = $('ticks');
   for (let a = 0; a < 360; a += 22.5) {
@@ -864,10 +925,10 @@ function setupLang() {
 
 document.addEventListener('DOMContentLoaded', () => {
   setupLang();
-  buildTicks(); tickClock(); renderDay();
+  buildMap(); buildTicks(); tickClock(); renderDay();
   document.querySelectorAll('[data-detail]').forEach((el) => {
-    el.addEventListener('click', () => openDetail(el.dataset.detail));
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') openDetail(el.dataset.detail); });
+    el.addEventListener('click', (e) => { if (e.target.closest('a, button, select, input')) return; openDetail(el.dataset.detail); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) openDetail(el.dataset.detail); });
   });
   $('share').addEventListener('click', share);
   loadNow(); load24h(); loadOpenMeteo(); loadRecords(); loadSponsor();

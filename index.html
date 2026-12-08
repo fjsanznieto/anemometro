@@ -32,6 +32,12 @@
     <!-- Brújula -->
     <section class="card wind" data-detail="wind" tabindex="0" data-i18n-aria="wind" aria-label="Viento">
       <svg id="compass" viewBox="-110 -110 220 220" aria-hidden="true">
+        <defs>
+          <clipPath id="map-clip"><circle r="93"/></clipPath>
+          <filter id="map-dark" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.48 0.295 -0.275 0 -0.302  -0.095 0.295 0.3 0 -0.261  -0.54 0.295 0.745 0 -0.206  0 0 0 1 0"/></filter>
+        </defs>
+        <g id="map-tiles" clip-path="url(#map-clip)" filter="url(#map-dark)"></g>
+        <circle r="93" class="map-veil"/>
         <circle r="96" class="ring"/>
         <g id="ticks"></g>
         <g id="dir-heat"><title data-i18n="heatTitle">Mapa de calor de la última hora: cuanto más intenso, más tiempo ha soplado de ahí; el color es la fuerza media</title></g>
@@ -74,7 +80,6 @@
           <p><b id="feels">--</b><small data-i18n="feelsLike">sensación</small></p>
           <p><b id="water">--</b><small data-i18n="water">agua</small></p>
           <p><b id="hum">--</b><small data-i18n="humidity">humedad</small></p>
-          <p><b id="press">--</b><small data-i18n="pressure">presión</small></p>
         </div>
       </div>
     </section>
@@ -105,6 +110,7 @@
         <span data-i18n-title="rainProbTitle" title="Probabilidad de lluvia (previsión)">🌧️ <b id="rainprob">--</b></span>
         <span id="rain-st" data-i18n-title="rainTitle" title="Lluvia medida por la estación hoy" hidden>💧 <b id="rain">--</b></span>
         <span data-i18n-title="uvTitle" title="Índice UV">UV <b id="uv" class="uv">--</b></span>
+        <span id="press-wrap"><span id="press-lbl">presión</span> <b id="press">--</b></span>
         <span><span id="moon-icon">🌙</span> <b id="moon">--</b></span>
         <a href="https://www.rainviewer.com/map.html?loc=37.17,-6.96,8" target="_blank" rel="noopener" class="link">radar ›</a>
       </div>
@@ -136,7 +142,7 @@
 
   <footer>
     <button id="share" class="btn" data-i18n="share">Compartir por WhatsApp</button>
-    <p id="footer-text">Estación propia en Punta Umbría · Marea, agua, olas y previsión: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (modelo, no apto para navegación)</p>
+    <p id="footer-text">Estación propia en Punta Umbría · Marea, agua, olas y previsión: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (modelo, no apto para navegación) · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p>
     <p class="small" data-i18n="privacy">Estadísticas anónimas, sin cookies</p>
   </footer>
 
