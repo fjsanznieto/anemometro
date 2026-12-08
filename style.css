@@ -42,6 +42,7 @@ a { color: var(--wind); }
 .corner.tl { top: 12px; left: 14px; } .corner.tr { top: 12px; right: 14px; }
 .corner.bl { bottom: 12px; left: 14px; } .corner.br { bottom: 12px; right: 14px; }
 .corner .cu { display: inline; font-size: .65em; font-weight: 600; text-transform: none; }
+.corner .sea { width: 1.35em; height: .9em; vertical-align: -.05em; margin-right: 2px; fill: none; stroke: #38bdf8; stroke-width: 2.2; stroke-linecap: round; }
 .corner .up { color: #4ade80; } .corner .down { color: #f87171; } .corner .flat { color: var(--muted); }
 #compass { width: min(100%, 360px); aspect-ratio: 1; }
 #map-tiles { opacity: .75; }
@@ -210,7 +211,7 @@ footer .small { font-size: .75rem; }
 /* Radar de lluvia */
 .radarbox { position: relative; aspect-ratio: 1; max-height: 70vh; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #0d1626; }
 #radar-map { display: block; width: 100%; height: 100%; }
-.radar-here { fill: #f97316; stroke: #fff; stroke-width: 2; }
+.radar-here { fill: #f97316; stroke: #fff; stroke-width: 1.2; }
 .radar-time { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 99px; background: rgba(11, 18, 32, .8); font-weight: 700; font-variant-numeric: tabular-nums; }
 #radar .note { margin: 6px 0 0; font-size: .7rem; color: var(--muted); }
 
