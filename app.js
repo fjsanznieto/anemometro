@@ -618,9 +618,12 @@ function renderTide() {
   const { time, sea_level_height_msl: lv } = state.marine.hourly;
   if (!lv || lv.every((v) => v === null)) return;
   const i = hourIndex(time);
-  const now = lv[i];
-  const ext = tideExtremes(time, lv);
   const nowMs = Date.now();
+  // Nivel en este minuto (interpolado), igual que la gráfica y la esquina de la brújula;
+  // antes se usaba el valor de la hora en punto y podía diferir hasta medio metro.
+  const td = tideAt(nowMs);
+  const now = td ? td.y : lv[i];
+  const ext = tideExtremes(time, lv);
   const nextHigh = ext.find((e) => e.high && e.t > nowMs);
   const nextLow = ext.find((e) => !e.high && e.t > nowMs);
   const day = lv.slice(Math.max(0, i - 12), i + 13).filter((v) => v !== null);
@@ -628,7 +631,7 @@ function renderTide() {
   $('tide-fill').style.height = `${max > min ? Math.round(((now - min) / (max - min)) * 100) : 50}%`;
   $('tide-now').textContent = `${fmt1(now)} m`;
   const nx = ext.find((e) => e.t > nowMs);
-  const [arrow, ...word] = ((nx ? nx.high : lv[i + 1] > now) ? t('rising') : t('falling')).split(' ');
+  const [arrow, ...word] = ((nx ? nx.high : (td ? td.next > now : lv[i + 1] > now)) ? t('rising') : t('falling')).split(' ');
   $('tide-trend').innerHTML = '';
   const ar = document.createElement('span'); ar.className = 'tide-arrow'; ar.textContent = arrow;
   $('tide-trend').append(ar, ` ${word.join(' ')}`);
