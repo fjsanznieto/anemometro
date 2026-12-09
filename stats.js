@@ -7,6 +7,19 @@ const $ = (id) => document.getElementById(id);
 const nf = new Intl.NumberFormat('es-ES');
 const countryName = (() => { try { const d = new Intl.DisplayNames(['es'], { type: 'region' }); return (c) => (c ? d.of(c) : 'Desconocido'); } catch { return (c) => c || 'Desconocido'; } })();
 const langName = (() => { try { const d = new Intl.DisplayNames(['es'], { type: 'language' }); return (c) => (c ? d.of(c) : 'Desconocido'); } catch { return (c) => c || 'Desconocido'; } })();
+// Cloudflare da las comunidades en inglés (Andalusia, Catalonia…): las pasamos a español.
+const REGIONS_ES = {
+  'andalusia': 'Andalucía', 'aragon': 'Aragón', 'asturias': 'Asturias', 'principality of asturias': 'Asturias',
+  'balearic islands': 'Islas Baleares', 'illes balears': 'Islas Baleares', 'basque country': 'País Vasco',
+  'canary islands': 'Canarias', 'cantabria': 'Cantabria', 'castille and león': 'Castilla y León',
+  'castile and león': 'Castilla y León', 'castille and leon': 'Castilla y León', 'castile and leon': 'Castilla y León',
+  'castille-la mancha': 'Castilla-La Mancha', 'castile-la mancha': 'Castilla-La Mancha', 'castilla-la mancha': 'Castilla-La Mancha',
+  'catalonia': 'Cataluña', 'ceuta': 'Ceuta', 'extremadura': 'Extremadura', 'galicia': 'Galicia', 'la rioja': 'La Rioja',
+  'madrid': 'Madrid', 'community of madrid': 'Madrid', 'melilla': 'Melilla', 'murcia': 'Región de Murcia',
+  'region of murcia': 'Región de Murcia', 'navarre': 'Navarra', 'navarra': 'Navarra', 'chartered community of navarre': 'Navarra',
+  'valencia': 'Comunidad Valenciana', 'valencian community': 'Comunidad Valenciana', 'comunitat valenciana': 'Comunidad Valenciana',
+};
+const regionName = (r) => (r ? REGIONS_ES[r.trim().toLowerCase()] || r : 'Desconocida');
 const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
 const dur = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`);
 const charts = {};
@@ -49,7 +62,7 @@ async function load() {
   const hours = Array.from({ length: 24 }, (_, h) => (d.hours.find((r) => r.k === h) || { n: 0 }).n);
   chart('c-hours', hours.map((_, h) => `${h}h`), hours, '#22c55e');
   bars('l-countries', d.countries, (r) => countryName(r.k));
-  bars('l-regions', d.regions_es, (r) => r.k || 'Desconocida');
+  bars('l-regions', d.regions_es, (r) => regionName(r.k));
   bars('l-langs', d.langs, (r) => langName(r.k));
   bars('l-devices', d.devices, (r) => DEVICES[r.k] || 'Otro');
   bars('l-refs', d.referrers, (r) => r.k || 'Directo / app / WhatsApp');
