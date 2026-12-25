@@ -51,6 +51,10 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
     const ip = request.headers.get('CF-Connecting-IP') || 'local';
+    // EN PAUSA (PAUSED = "1" en wrangler.toml): no se sirve nada al público; solo se siguen guardando los datos de la estación.
+    if (env.PAUSED === '1' && !(request.method === 'POST' && new URL(request.url).pathname !== '/api/hit')) {
+      return new Response('En pausa', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+    }
     try {
       if (request.method === 'POST' && new URL(request.url).pathname === '/api/hit') {
         if (await overLimit(env.READ_LIMITER, ip)) return new Response(null, { status: 204, headers: cors });
@@ -125,7 +129,7 @@ export default {
   // Cada 15 min: avisos privados (estación caída, batería baja).
   // Una vez al día (03:15 UTC): limpieza de lecturas brutas de más de 48 h, récords y estadísticas viejas.
   async scheduled(event, env) {
-    try { await checkAlerts(env); } catch (err) { console.error('Avisos:', err && err.stack ? err.stack : err); }
+    if (env.PAUSED !== '1') try { await checkAlerts(env); } catch (err) { console.error('Avisos:', err && err.stack ? err.stack : err); }
     if (event && event.cron && event.cron !== '15 3 * * *') return;
     const res = await env.DB.prepare('DELETE FROM readings WHERE ts < ?').bind(Date.now() - RAW_KEEP_MS).run();
     console.log('Limpieza: borradas', res.meta && res.meta.changes, 'lecturas brutas');
