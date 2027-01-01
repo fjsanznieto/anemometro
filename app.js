@@ -9,6 +9,9 @@ const CONFIG = {
   NOW_EVERY: 5000,          // dato actual
   CHART_EVERY: 60000,       // gráfica 24 h
   VERSION_EVERY: 60000,      // mira si hay una versión nueva de la web
+  // PostHog: visitas, toques y grabaciones. Sin KEY está apagado. KEY es la clave pública del proyecto (phc_...).
+  // RECORD true: aviso pequeño y se graba solo a quien acepta. false: nadie ve aviso, no se graba y no hay cookies.
+  POSTHOG: { KEY: '', HOST: 'https://eu.i.posthog.com', RECORD: true },
 };
 // Permite probar contra otro servidor: index.html?api=http://localhost:8787
 const apiParam = new URLSearchParams(location.search).get('api');
@@ -239,6 +242,70 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) visitSegmentEnd(); else if (track.shownAt === null) track.shownAt = Date.now();
 });
 window.addEventListener('pagehide', visitSegmentEnd);
+
+// ---------------------------------------------------------------------------
+// PostHog (CONFIG.POSTHOG). Mientras no se acepta el aviso funciona sin cookies ni grabaciones;
+// al aceptar, guarda un identificador y graba la visita. En el proyecto de PostHog hay que activar
+// "Cookieless tracking" y "Session replay". Con ?nostats, en local o con otro servidor (?api=) no se carga.
+// ---------------------------------------------------------------------------
+let phConsent = null; // null: PostHog no cargado; 'pending', 'granted' o 'denied'
+function setupPosthog() {
+  const { KEY, HOST, RECORD } = CONFIG.POSTHOG;
+  if (!KEY || apiParam || /^localhost$|^127\./.test(location.hostname) || new URLSearchParams(location.search).has('nostats')) return;
+  loadPosthogSnippet();
+  window.posthog.init(KEY, {
+    api_host: HOST,
+    defaults: '2026-08-30',
+    // Sin respuesta cuenta como "no": visitas anónimas, sin guardar nada en el aparato.
+    ...(RECORD ? { cookieless_mode: 'on_reject', opt_out_capturing_by_default: true } : { cookieless_mode: 'always' }),
+    loaded: (ph) => {
+      if (!RECORD) return;
+      phConsent = ph.get_explicit_consent_status();
+      renderConsent();
+    },
+  });
+}
+// Aviso de grabaciones y, en el pie, el enlace para cambiar de idea.
+function renderConsent(ask = phConsent === 'pending') {
+  if (phConsent === null) return;
+  const foot = document.querySelector('[data-i18n="privacy"]');
+  if (foot) {
+    foot.textContent = `${t(phConsent === 'granted' ? 'privacyRec' : 'privacy')} · `;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'linkbtn'; b.textContent = t('consentChange');
+    b.addEventListener('click', () => renderConsent(true));
+    foot.append(b);
+  }
+  let box = $('consent');
+  if (!ask) { if (box) box.remove(); return; }
+  if (!box) {
+    box = document.createElement('section');
+    box.id = 'consent'; box.className = 'consent';
+    document.body.append(box);
+  }
+  box.setAttribute('aria-label', t('consentTitle'));
+  box.innerHTML = '<p></p><div><button type="button" data-ok="0"></button><button type="button" data-ok="1"></button></div>';
+  box.querySelector('p').textContent = t('consentText');
+  for (const b of box.querySelectorAll('button')) {
+    const ok = b.dataset.ok === '1';
+    b.textContent = t(ok ? 'consentYes' : 'consentNo');
+    b.addEventListener('click', () => answerConsent(ok));
+  }
+}
+function answerConsent(ok) {
+  const was = phConsent;
+  phConsent = ok ? 'granted' : 'denied';
+  if (ok) window.posthog.opt_in_capturing(); else window.posthog.opt_out_capturing();
+  renderConsent(false);
+  // Al retirar el permiso se recarga para cortar la grabación en el acto.
+  if (was === 'granted' && !ok) location.reload();
+}
+// Cargador oficial de PostHog (posthog.com/docs/libraries/js), sin tocar.
+function loadPosthogSnippet() {
+  /* eslint-disable */
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  /* eslint-enable */
+}
 
 // ---------------------------------------------------------------------------
 // Patrocinadores (sponsors.json). Se ven si 'enabled' es true, o con ?anuncio=1 para probar.
@@ -1419,7 +1486,7 @@ function setupLang() {
     try { localStorage.setItem('lang', LANG); } catch { /* modo privado */ }
     applyStaticTexts();
     if (state.chart) { state.chart.destroy(); state.chart = null; }
-    tickClock(); renderWind(); renderTemp(); renderTide(); renderDay(); renderWaves(); renderChart(); renderSponsorText();
+    tickClock(); renderWind(); renderTemp(); renderTide(); renderDay(); renderWaves(); renderChart(); renderSponsorText(); renderConsent($('consent') !== null);
   });
 }
 
@@ -1450,7 +1517,7 @@ document.addEventListener('DOMContentLoaded', () => {
     openRadar();
   });
   $('radar').addEventListener('close', () => clearInterval(radarTimer));
-  buildMeteo(); loadNow(); load24h(); loadAemet(); loadCopernicus(); loadRecords(); loadSponsor();
+  buildMeteo(); loadNow(); load24h(); loadAemet(); loadCopernicus(); loadRecords(); loadSponsor(); setupPosthog();
   setInterval(loadRecords, 3600000);
   // Con la web en segundo plano o la pantalla apagada no se pide nada; al volver, se pone al día.
   const visible = (fn) => () => { if (!document.hidden) fn(); };
