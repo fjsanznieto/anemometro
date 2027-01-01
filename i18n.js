@@ -8,6 +8,7 @@ const STR = {
   es: {
     feelsLike: 'sensación', rainProbTitle: 'Probabilidad de lluvia (previsión)', rainTitle: 'Lluvia medida por la estación hoy', uvTitle: 'Índice UV', raining: 'lloviendo',
     sponsor: 'Patrocinador', statsLink: 'Estadísticas de uso', privacy: 'Estadísticas anónimas, sin cookies',
+    privacyRec: 'Grabación de uso activada, con cookies', consentChange: 'Cambiar', consentTitle: 'Permiso para grabar el uso', consentText: '¿Nos dejas grabar cómo usas la web para mejorarla? Usa cookies y lo guarda PostHog. Si no, solo medimos visitas y toques de forma anónima.', consentYes: 'Aceptar', consentNo: 'No, gracias',
     pageTitle: 'Viento Punta Umbría',
     pageDesc: 'Viento en tiempo real en Punta Umbría: nudos, racha, dirección, marea, agua y olas.',
     connecting: 'Conectando…', live: 'En vivo', test: 'PRUEBA', model: 'Modelo', modelLower: 'modelo', noData: 'Sin datos',
@@ -45,6 +46,7 @@ const STR = {
   en: {
     feelsLike: 'feels like', rainProbTitle: 'Chance of rain (forecast)', rainTitle: 'Rain measured by the station today', uvTitle: 'UV index', raining: 'raining',
     sponsor: 'Sponsor', statsLink: 'Usage statistics', privacy: 'Anonymous statistics, no cookies',
+    privacyRec: 'Usage recording on, with cookies', consentChange: 'Change', consentTitle: 'Permission to record usage', consentText: 'May we record how you use this site to improve it? It uses cookies and is stored by PostHog. Otherwise we only measure visits and taps anonymously.', consentYes: 'Accept', consentNo: 'No, thanks',
     pageTitle: 'Punta Umbría wind',
     pageDesc: 'Live wind in Punta Umbría: knots, gusts, direction, tide, water and waves.',
     connecting: 'Connecting…', live: 'Live', test: 'TEST', model: 'Model', modelLower: 'model', noData: 'No data',
@@ -82,6 +84,7 @@ const STR = {
   fr: {
     feelsLike: 'ressenti', rainProbTitle: 'Probabilité de pluie (prévision)', rainTitle: 'Pluie mesurée par la station aujourd’hui', uvTitle: 'Indice UV', raining: 'il pleut',
     sponsor: 'Sponsor', statsLink: 'Statistiques d’utilisation', privacy: 'Statistiques anonymes, sans cookies',
+    privacyRec: 'Enregistrement activé, avec cookies', consentChange: 'Modifier', consentTitle: 'Autorisation d’enregistrement', consentText: 'Pouvons-nous enregistrer votre utilisation du site pour l’améliorer ? Cela utilise des cookies et PostHog conserve les données. Sinon, nous mesurons seulement les visites et les clics de façon anonyme.', consentYes: 'Accepter', consentNo: 'Non, merci',
     pageTitle: 'Vent à Punta Umbría',
     pageDesc: 'Vent en temps réel à Punta Umbría : nœuds, rafales, direction, marée, eau et vagues.',
     connecting: 'Connexion…', live: 'En direct', test: 'TEST', model: 'Modèle', modelLower: 'modèle', noData: 'Pas de données',
@@ -119,6 +122,7 @@ const STR = {
   de: {
     feelsLike: 'gefühlt', rainProbTitle: 'Regenwahrscheinlichkeit (Vorhersage)', rainTitle: 'Heute von der Station gemessener Regen', uvTitle: 'UV-Index', raining: 'Regen',
     sponsor: 'Sponsor', statsLink: 'Nutzungsstatistik', privacy: 'Anonyme Statistik, ohne Cookies',
+    privacyRec: 'Aufzeichnung aktiv, mit Cookies', consentChange: 'Ändern', consentTitle: 'Erlaubnis zur Aufzeichnung', consentText: 'Dürfen wir aufzeichnen, wie du die Website nutzt, um sie zu verbessern? Dabei werden Cookies verwendet und die Daten bei PostHog gespeichert. Sonst messen wir Besuche und Klicks nur anonym.', consentYes: 'Akzeptieren', consentNo: 'Nein, danke',
     pageTitle: 'Wind in Punta Umbría',
     pageDesc: 'Live-Wind in Punta Umbría: Knoten, Böen, Richtung, Gezeiten, Wasser und Wellen.',
     connecting: 'Verbinde…', live: 'Live', test: 'TEST', model: 'Modell', modelLower: 'Modell', noData: 'Keine Daten',
@@ -156,6 +160,7 @@ const STR = {
   pt: {
     feelsLike: 'sensação', rainProbTitle: 'Probabilidade de chuva (previsão)', rainTitle: 'Chuva medida pela estação hoje', uvTitle: 'Índice UV', raining: 'a chover',
     sponsor: 'Patrocinador', statsLink: 'Estatísticas de utilização', privacy: 'Estatísticas anónimas, sem cookies',
+    privacyRec: 'Gravação de utilização ativa, com cookies', consentChange: 'Alterar', consentTitle: 'Permissão para gravar a utilização', consentText: 'Podemos gravar como usa o site para o melhorar? Usa cookies e os dados ficam no PostHog. Caso contrário, só medimos visitas e toques de forma anónima.', consentYes: 'Aceitar', consentNo: 'Não, obrigado',
     pageTitle: 'Vento em Punta Umbría',
     pageDesc: 'Vento em tempo real em Punta Umbría: nós, rajadas, direção, maré, água e ondas.',
     connecting: 'A ligar…', live: 'Ao vivo', test: 'TESTE', model: 'Modelo', modelLower: 'modelo', noData: 'Sem dados',
