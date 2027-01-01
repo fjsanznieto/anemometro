@@ -7,12 +7,10 @@ compatibility_date = "2026-11-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = true # en pausa: todo pasa por el Worker (antes: ["/api/*", "/in/*", "/"])
+run_worker_first = ["/api/*", "/in/*", "/"]
 
 # Webs que pueden leer los datos (separadas por comas).
 [vars]
-# "1" = web y API apagadas (solo se guardan los datos de la estación). Poner "0" para volver a encender.
-PAUSED = "1"
 ALLOWED_ORIGINS = "https://fjsanznieto.github.io,http://localhost:8080,http://127.0.0.1:8080"
 
 [[d1_databases]]
