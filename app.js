@@ -11,7 +11,7 @@ const CONFIG = {
   VERSION_EVERY: 60000,      // mira si hay una versión nueva de la web
   // PostHog: visitas, toques y grabaciones. Sin KEY está apagado. KEY es la clave pública del proyecto (phc_...).
   // RECORD true: aviso pequeño y se graba solo a quien acepta. false: nadie ve aviso, no se graba y no hay cookies.
-  POSTHOG: { KEY: '', HOST: 'https://eu.i.posthog.com', RECORD: true },
+  POSTHOG: { KEY: 'phc_p6GAmoLp3rUxJRRm6BjaNpAzd4TSXqoYfrd4CbGfkN3X', HOST: 'https://eu.i.posthog.com', RECORD: true },
 };
 // Permite probar contra otro servidor: index.html?api=http://localhost:8787
 const apiParam = new URLSearchParams(location.search).get('api');
